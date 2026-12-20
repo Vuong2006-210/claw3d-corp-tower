@@ -1,0 +1,12 @@
+node_modules
+dist
+.git
+.agent
+.agents
+.env
+server/.env
+server/temp
+server/outputs
+server/zalo_session.json
+server/zalo_credentials.json
+*.log

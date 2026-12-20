@@ -1,0 +1,37 @@
+# Dependencies & Build
+node_modules/
+dist/
+.vite/
+*.log
+npm-debug.log*
+
+# Secrets & Environment Variables (NEVER commit!)
+.env
+.env.local
+.env.*.local
+server/.env
+server/.env.local
+
+# Runtime Data, Media Outputs & Bot Sessions (persisted on Railway /data volume)
+server/outputs/
+server/temp/
+server/presenters/
+server/rendered_videos/
+server/assets/stock/
+server/ai_brain_config.json
+server/claw3d_db.json
+server/claw3d_users.json
+server/claw3d_calendar.json
+server/claw3d_omnichannel.json
+server/daily_report_cache.json
+server/history.json
+server/zalo_bot_config.json
+server/zalo_credentials.json
+server/zalo_session.json
+server/zalo_delivery_log.json
+server/zalo_report_history.json
+
+# QA Artifacts & OS Junk
+.agent/qa-screenshots/
+.DS_Store
+Thumbs.db

@@ -1,11 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
+  Bell,
+  BellRing,
   Bot,
   Box,
   Building2,
   CheckCircle2,
   ExternalLink,
+  Film,
   LogOut,
   Package,
   Send,
@@ -18,8 +21,8 @@ import { AGENTS } from '../shared/officeData';
 import { useBusinessStore } from '../store/businessStore';
 import { useOfficeStore } from '../store/officeStore';
 import { buildDailyReportSummary, exportDailyReportToExcel } from '../utils/exportDailyExcel';
-import { BACKEND_ORIGIN } from '../config/api';
-import { AuthUser, setAuthToken } from '../services/authService';
+import { BACKEND_ORIGIN, toAbsoluteBackendUrl } from '../config/api';
+import { AuthUser, getAuthHeaders, setAuthToken } from '../services/authService';
 import { ZaloDailyBotTab } from './ZaloDailyBotTab';
 
 type MobileTab = 'KPI' | 'ORDERS' | 'AGENTS' | 'ZALO' | 'STOCK';
@@ -47,6 +50,104 @@ export const MobileExecutiveApp: React.FC<MobileExecutiveAppProps> = ({
   const [selectedRole, setSelectedRole] = useState<string>('@CTO');
   const [taskText, setTaskText] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const [pushEnabled, setPushEnabled] = useState<boolean>(() => {
+    try {
+      return typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    } catch {
+      return false;
+    }
+  });
+  const [pendingVideo, setPendingVideo] = useState<{
+    jobId: string;
+    title: string;
+    videoUrl?: string | null;
+    status: string;
+  } | null>(null);
+  const lastSeenOrderIdRef = useRef<string | null>(null);
+
+  const handleTogglePushAlerts = async () => {
+    if (typeof Notification === 'undefined') {
+      showToast('⚠️ Trình duyệt không hỗ trợ Web Push Notification.');
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      setPushEnabled(true);
+      showToast('🔔 Đã bật Thông báo Đẩy trực tiếp cho đơn mới & cảnh báo!');
+      try {
+        new Notification('CLAW3D Executive Alerts Đã Bật', {
+          body: 'Bạn sẽ nhận thông báo ngay khi có đơn hàng /shop mới hoặc video chờ duyệt.',
+          icon: '/icon-claw3d.svg',
+        });
+      } catch {
+        // ignore mobile SW-only notification restriction
+      }
+    } else {
+      setPushEnabled(false);
+      showToast('⚠️ Bạn đã chặn quyền thông báo trên trình duyệt.');
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    const pollAlerts = async () => {
+      try {
+        const resp = await fetch(`${BACKEND_ORIGIN}/api/mobile/alerts`);
+        const data = (await resp.json()) as {
+          ok?: boolean;
+          latestOrderId?: string | null;
+          recentOrders?: { id: string; customerName: string; total: number }[];
+          pendingVideo?: { jobId: string; title: string; videoUrl?: string | null; status: string } | null;
+        };
+        if (!active || !data?.ok) return;
+        setPendingVideo(data.pendingVideo || null);
+        if (data.latestOrderId) {
+          if (lastSeenOrderIdRef.current && lastSeenOrderIdRef.current !== data.latestOrderId) {
+            const top = data.recentOrders?.[0];
+            if (pushEnabled && typeof Notification !== 'undefined' && Notification.permission === 'granted' && top) {
+              try {
+                new Notification(`🛒 Đơn mới ${top.id} — ${fmtVnd(top.total)}`, {
+                  body: `Khách hàng: ${top.customerName} vừa đặt đơn trên /shop!`,
+                  icon: '/icon-claw3d.svg',
+                });
+              } catch {
+                // ignore
+              }
+            }
+            if (top) showToast(`🔔 Đơn mới ${top.id}: ${top.customerName} (${fmtVnd(top.total)})`);
+          }
+          lastSeenOrderIdRef.current = data.latestOrderId;
+        }
+      } catch {
+        // ignore transient offline
+      }
+    };
+    void pollAlerts();
+    const timer = window.setInterval(pollAlerts, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [pushEnabled]);
+
+  const handleApproveVideoMobile = async () => {
+    try {
+      const resp = await fetch(`${BACKEND_ORIGIN}/api/ai-video/pro-scheduler/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ note: 'Duyệt từ Mobile Executive PWA' }),
+      });
+      const data = await resp.json();
+      if (resp.ok && data?.ok) {
+        setPendingVideo(data.pendingApproval || null);
+        showToast('✅ Đã duyệt đăng Video AI và báo Bot Zalo!');
+      } else {
+        showToast(`⚠️ ${data?.error || 'Không duyệt được video.'}`);
+      }
+    } catch {
+      showToast('⚠️ Lỗi kết nối máy chủ.');
+    }
+  };
 
   const orders = useBusinessStore((s) => s.orders);
   const products = useBusinessStore((s) => s.products);
@@ -114,6 +215,18 @@ export const MobileExecutiveApp: React.FC<MobileExecutiveAppProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleTogglePushAlerts()}
+            className={`p-1.5 rounded-xl border transition ${
+              pushEnabled
+                ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+                : 'bg-white/10 border-white/15 text-amber-300'
+            }`}
+            title={pushEnabled ? 'Thông báo Đẩy đang BẬT' : 'Bật Thông báo Đẩy đơn mới'}
+          >
+            {pushEnabled ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+          </button>
           <button
             type="button"
             onClick={onSwitchTo3D}
@@ -219,6 +332,37 @@ export const MobileExecutiveApp: React.FC<MobileExecutiveAppProps> = ({
                 📊 Tải Excel (.xlsx)
               </button>
             </div>
+
+            {pendingVideo && pendingVideo.status !== 'APPROVED' && (
+              <div className="p-3 rounded-2xl bg-gradient-to-r from-fuchsia-950/75 to-indigo-950/75 border border-fuchsia-400/40 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-black text-fuchsia-200 flex items-center gap-1">
+                    <Film className="w-3.5 h-3.5 shrink-0" />
+                    Video AI Chờ Duyệt Đăng
+                  </div>
+                  <div className="text-[10.5px] text-slate-200 truncate">{pendingVideo.title}</div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {pendingVideo.videoUrl && (
+                    <a
+                      href={toAbsoluteBackendUrl(pendingVideo.videoUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2 py-1 rounded-lg bg-white/15 text-cyan-200 text-[10px] font-bold"
+                    >
+                      Xem
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleApproveVideoMobile()}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-400 text-slate-950 text-[10.5px] font-black"
+                  >
+                    ✅ Duyệt
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="p-3 rounded-2xl bg-slate-900/80 border border-white/10 space-y-2">
               <div className="text-xs font-extrabold text-white">⚡ Hoạt động mới nhất (60 AI Agents)</div>

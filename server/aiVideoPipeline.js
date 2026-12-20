@@ -8,6 +8,7 @@ import ffmpegStaticPath from 'ffmpeg-static';
 import fluentFfmpeg from 'fluent-ffmpeg';
 import { generateVietnameseTTSBuffer } from './ttsService.js';
 import { resolveDataDir } from './dataDir.js';
+import { videoProConfig } from './videoProConfig.js';
 import { callGeminiProMultimodal, getSharedGeminiKey, getSharedOpenAIKey } from './aiBrain.js';
 import { getPresenterById, readImageAsGeminiInlineData } from './presenterManager.js';
 import {
@@ -160,10 +161,11 @@ function ensureJobDir(jobId) {
 }
 
 export function getAiVideoCapabilities() {
-  const hasFalKey = Boolean((process.env.FAL_KEY || process.env.FAL_API_KEY || '').trim());
+  const hasFalKey = Boolean(videoProConfig.getFalKey());
   const hasReplicateKey = Boolean((process.env.REPLICATE_API_TOKEN || '').trim());
   const hasGeminiKey = Boolean(getSharedGeminiKey());
   const hasOpenAiKey = Boolean(getSharedOpenAIKey());
+  const voiceCloneReady = videoProConfig.getElevenLabsConfig().enabled;
   return {
     ffmpegReady: Boolean(FFMPEG_BIN),
     ffprobeReady: Boolean(FFPROBE_BIN),
@@ -171,6 +173,7 @@ export function getAiVideoCapabilities() {
     hasReplicateKey,
     hasGeminiKey,
     hasOpenAiKey,
+    voiceCloneReady,
     geminiModel: hasGeminiKey ? 'gemini-3.1-flash-lite / gemini-3-flash' : null,
     lipSyncTierLabel: hasFalKey
       ? 'Tầng 1: Lip-Sync AI Thật (Fal SadTalker)'
@@ -178,11 +181,11 @@ export function getAiVideoCapabilities() {
     tier1Ready: hasFalKey || hasReplicateKey,
     activeTierLabel:
       hasFalKey
-        ? 'Tầng 1: Fal.ai Video AI & Lip-Sync Thật'
+        ? 'Tầng 1: Fal.ai Lip-Sync Thật + 30 FPS'
         : hasReplicateKey
         ? 'Tầng 1: Replicate Video AI Chuyển động Thật'
         : hasGeminiKey
-        ? 'Gemini Pro Director + Talking MC 30 FPS'
+        ? `Gemini 3 Director + Talking MC${voiceCloneReady ? ' + Voice Clone' : ''}`
         : 'Tầng 2: Talking MC + Ảnh HD 30 FPS (Miễn phí)',
   };
 }
@@ -1414,7 +1417,7 @@ async function assembleFinalMp4({ jobId, jobDir, scenes, resolvedImages, payload
       const finalPath = path.join(jobDir, `tts_${idx}.mp3`);
 
       try {
-        const mp3Buf = await generateVietnameseTTSBuffer(text, voice);
+        const mp3Buf = await generateVietnameseTTSBuffer(text, voice, { preferClonedVoice: true });
         fs.writeFileSync(rawPath, mp3Buf);
 
         if (Math.abs(clampedRate - 1.0) > 0.02) {

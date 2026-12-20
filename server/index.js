@@ -13,6 +13,8 @@ import { clawDb } from './db.js';
 import { calendarSync } from './calendarSync.js';
 import { omnichannelAI } from './omnichannelAI.js';
 import { aiBrain } from './aiBrain.js';
+import { videoProConfig } from './videoProConfig.js';
+import { executeAgentToolCommand, generateLiveExecutiveMeeting } from './agentTools.js';
 import {
   deletePresenterById,
   getPresentersDir,
@@ -1114,7 +1116,7 @@ app.get('/api/ai/status', (_req, res) => {
   return res.json(aiBrain.getStatus());
 });
 
-app.post('/api/ai/config', (req, res) => {
+app.post('/api/ai/config', authManager.requireRole('chairman'), (req, res) => {
   const status = aiBrain.updateConfig(req.body || {});
   return res.json(status);
 });
@@ -1131,6 +1133,259 @@ app.post('/api/ai/chat', async (req, res) => {
   } catch (err) {
     return res.status(500).json({ ok: false, error: err?.message || 'Lỗi xử lý AI Brain' });
   }
+});
+
+// Pillar 1: Studio Pro (Fal Lip-Sync Key, ElevenLabs Voice Clone & Auto-Daily Video Scheduler)
+app.get('/api/ai-video/pro-config', (_req, res) => {
+  return res.json(videoProConfig.getPublicStatus());
+});
+
+app.post('/api/ai-video/pro-config', authManager.requireRole('chairman'), (req, res) => {
+  return res.json(videoProConfig.updateConfig(req.body || {}));
+});
+
+function triggerScheduledPromoVideo(baseUrl, presenterIdOverride) {
+  const products = clawDb.data.products || [];
+  const topProd = [...products].sort((a, b) => Number(b.stock || 0) - Number(a.stock || 0))[0] || {
+    id: 'P1',
+    sku: 'CLAW-ENT',
+    name: 'Gói CLAW3D Enterprise HQ (Năm)',
+    price: 15000000,
+    category: 'Phần mềm & AI',
+  };
+  const presenters = listPresenters(baseUrl);
+  const mc =
+    (presenterIdOverride ? presenters.find((p) => p.id === presenterIdOverride) : null) ||
+    presenters[0] ||
+    null;
+  const company = clawDb.data.companyProfile?.name || 'CLAW3D CORP TOWER';
+  const title = `Quảng bá ${topProd.name} — ${company}`;
+  const job = startAutoCreateAiVideoJob(
+    {
+      topic: title,
+      template: 'tiktok_ad',
+      aspectRatio: '9:16',
+      style: 'Điện ảnh 3D (UE5)',
+      voice: mc?.voice || 'vi-VN-NamMinhNeural',
+      speechRate: 1.05,
+      musicMood: 'tech_upbeat',
+      subtitleStyle: 'karaoke',
+      durationTarget: 30,
+      showWatermark: true,
+      enableSfx: true,
+      presenterId: mc?.id,
+      presenterName: mc?.name,
+      presenterRole: mc?.roleTitle,
+      presenterLayout: 'auto_aroll_pip',
+      productInfo: {
+        name: topProd.name,
+        price: topProd.price,
+        sku: topProd.sku,
+        category: topProd.category,
+      },
+    },
+    baseUrl
+  );
+  const proStatus = videoProConfig.setPendingApproval({
+    jobId: job.jobId,
+    title,
+    sku: topProd.sku,
+    mcName: mc?.name || 'AI Studio',
+    videoUrl: null,
+    status: 'RENDERING',
+    createdAt: new Date().toISOString(),
+  });
+  return { ok: true, jobId: job.jobId, title, proStatus };
+}
+
+app.post('/api/ai-video/pro-scheduler/run-now', authManager.requireRole('chairman', 'sales'), (req, res) => {
+  try {
+    const baseUrl = resolvePublicBaseUrl(req);
+    const result = triggerScheduledPromoVideo(baseUrl, req.body?.presenterId);
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Không khởi chạy được video tự động.' });
+  }
+});
+
+app.post('/api/ai-video/pro-scheduler/approve', authManager.requireRole('chairman'), (req, res) => {
+  const result = videoProConfig.approvePending(req.body?.note || '');
+  if (result.ok && result.pendingApproval) {
+    void zaloDailyBot.pushSmartAlert({
+      category: 'video',
+      title: '✅ CHỦ TỊCH ĐÃ DUYỆT ĐĂNG VIDEO AI',
+      body: `🎬 ${result.pendingApproval.title}\n🔗 ${result.pendingApproval.videoUrl || 'Sẵn sàng đăng kênh'}`,
+      severity: 'INFO',
+      bypassCooldown: true,
+    });
+  }
+  return res.json(result);
+});
+
+// Pillar 2: Gemini 3 Real Tool-Calling Agents & Live Voice-to-Voice 3D Executive Meeting
+app.post('/api/ai/agent-action', async (req, res) => {
+  try {
+    const baseUrl = resolvePublicBaseUrl(req);
+    const result = await executeAgentToolCommand({
+      prompt: req.body?.prompt,
+      baseUrl,
+      clawDb,
+      zaloDailyBot,
+      listPresenters,
+      startAutoCreateAiVideoJob,
+      buildVietQrUrl,
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Lỗi thực thi tác vụ AI.' });
+  }
+});
+
+app.post('/api/ai/live-meeting', async (req, res) => {
+  try {
+    const result = await generateLiveExecutiveMeeting({
+      question: req.body?.question,
+      clawDb,
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Lỗi khởi tạo cuộc họp AI.' });
+  }
+});
+
+// Pillar 3: Live Supabase PostgreSQL Cloud Configuration
+app.post('/api/db/supabase-config', authManager.requireRole('chairman'), async (req, res) => {
+  try {
+    const result = await clawDb.configureSupabase(req.body || {});
+    return res.status(result.ok ? 200 : 400).json(result);
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Lỗi kết nối Supabase.' });
+  }
+});
+
+// Pillar 4: Public /shop AI Sales Consultant, Order Tracking & Smart Shipping Estimator
+app.post('/api/shop/ai-chat', async (req, res) => {
+  try {
+    const message = String(req.body?.message || '').trim();
+    if (!message) return res.status(400).json({ ok: false, error: 'Tin nhắn trống.' });
+
+    const catalog = clawDb.getPublicCatalog();
+    const products = catalog.products || [];
+    const prodListText = products
+      .map((p) => `- [${p.sku}] ${p.name}: ${Math.round(Number(p.price)).toLocaleString('vi-VN')}đ (còn ${p.stock} · ${p.category})`)
+      .join('\n');
+
+    const sysPrompt = `Bạn là Trợ lý Tư vấn Bán hàng AI thân thiện của ${catalog.companyName}.
+Danh mục sản phẩm thật hiện có trong kho:
+${prodListText}
+
+Chính sách:
+- Mã giảm giá đang mở: CLAW10 (giảm 10%), VIP500K (giảm 500.000đ).
+- Giao hàng: Miễn phí ship cho phần mềm số và đơn từ 5.000.000đ; nội thành HN/HCM 25.000đ; toàn quốc 38.000đ.
+- Thanh toán: VietQR tự động xác nhận sau 3 giây hoặc Tiền mặt COD.
+Trả lời tiếng Việt tự nhiên, ngắn gọn (2–4 câu), tư vấn đúng giá/tồn kho thật và gợi ý 1–2 sản phẩm phù hợp nhất.`;
+
+    const aiRes = await aiBrain.chat({
+      prompt: `${sysPrompt}\n\nKhách hàng hỏi: ${message}`,
+      agentRole: '@CS',
+      context: { companyName: catalog.companyName },
+    });
+
+    const lower = message.toLowerCase();
+    const matchedProducts = products
+      .filter(
+        (p) =>
+          p.stock > 0 &&
+          (lower.includes(p.sku.toLowerCase()) ||
+            lower.includes(p.category.toLowerCase().slice(0, 6)) ||
+            p.name.toLowerCase().split(/\s+/).some((w) => w.length >= 4 && lower.includes(w)))
+      )
+      .slice(0, 2);
+
+    const recommended =
+      matchedProducts.length > 0 ? matchedProducts : products.filter((p) => p.stock > 0).slice(0, 2);
+
+    return res.json({
+      ok: true,
+      reply: aiRes.reply,
+      providerUsed: aiRes.modelUsed || aiRes.providerUsed,
+      recommended,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Lỗi tư vấn AI.' });
+  }
+});
+
+app.get('/api/shop/track/:query', (req, res) => {
+  const q = decodeURIComponent(req.params.query || '').trim();
+  const matches = clawDb.trackOrders(q);
+  const bank = clawDb.getBankConfig();
+  return res.json({
+    ok: true,
+    query: q,
+    orders: matches.map((o) => ({
+      ...o,
+      vietQr:
+        Number(o.debt || 0) > 0
+          ? buildVietQrUrl({ ...bank, amount: Number(o.debt || o.total), memo: o.paymentRef || o.id })
+          : null,
+    })),
+  });
+});
+
+app.post('/api/shop/shipping-estimate', (req, res) => {
+  const subtotal = Math.max(0, Number(req.body?.subtotal || 0));
+  const address = String(req.body?.address || '').toLowerCase();
+  const hasHardware = Boolean(req.body?.hasHardware);
+
+  if (!hasHardware) {
+    return res.json({
+      ok: true,
+      fee: 0,
+      carrier: 'Kích hoạt số tức thời (0đ)',
+      eta: 'Ngay sau khi thanh toán',
+    });
+  }
+  if (subtotal >= 5_000_000) {
+    return res.json({
+      ok: true,
+      fee: 0,
+      carrier: 'GHN Express — Miễn phí đơn từ 5 triệu',
+      eta: '1–2 ngày làm việc',
+    });
+  }
+  const isMetro = /(hà nội|ha noi|hcm|hồ chí minh|ho chi minh|sài gòn|sai gon|đà nẵng|da nang)/i.test(address);
+  return res.json({
+    ok: true,
+    fee: isMetro ? 25000 : 38000,
+    carrier: isMetro ? 'GHN Nội thành nhanh' : 'GHTK Toàn quốc',
+    eta: isMetro ? 'Trong 24 giờ' : '2–3 ngày làm việc',
+  });
+});
+
+app.get('/api/mobile/alerts', (_req, res) => {
+  const st = clawDb.getState();
+  const recentOrders = (st.orders || []).slice(0, 6).map((o) => ({
+    id: o.id,
+    customerName: o.customerName,
+    total: o.total,
+    paid: Number(o.debt || 0) <= 0,
+    source: o.source || 'SHOP',
+    createdAt: o.createdAt || o.date || '',
+  }));
+  const lowStock = (st.products || [])
+    .filter((p) => Number(p.stock) <= 5)
+    .map((p) => ({ sku: p.sku, name: p.name, stock: p.stock }));
+  const proSt = videoProConfig.getPublicStatus();
+  return res.json({
+    ok: true,
+    latestOrderId: recentOrders[0]?.id || null,
+    totalOrders: (st.orders || []).length,
+    recentOrders,
+    lowStock,
+    pendingVideo: proSt.pendingApproval || null,
+    serverTime: new Date().toISOString(),
+  });
 });
 
 // 5-Service Live Health Check Strip
@@ -1383,14 +1638,45 @@ async function bootstrap() {
         topic: evt.topic || evt.fileName,
         downloadUrl: evt.downloadUrl || `/api/ai-video/download/${encodeURIComponent(evt.fileName)}`,
       });
+      // If this finished job matches the auto-scheduled pending video, attach the final HTTPS URL for 1-click Chairman approval
+      const curPro = videoProConfig.getPublicStatus();
+      if (curPro.pendingApproval?.jobId === evt.jobId) {
+        videoProConfig.setPendingApproval({
+          ...curPro.pendingApproval,
+          fileName: evt.fileName,
+          videoUrl: evt.videoUrl || `/outputs/${encodeURIComponent(evt.fileName)}`,
+          status: 'PENDING_APPROVAL',
+        });
+      }
       void zaloDailyBot.pushSmartAlert({
         category: 'video',
         title: '🎬 VIDEO AI XUẤT XONG (.MP4 — @nocvuong06)',
-        body: `• File: ${evt.fileName}\n• Sẵn sàng đăng lên TikTok Studio ngay trong Tab 3 Marketing & AI!`,
+        body: `• File: ${evt.fileName}\n• Xem ngay: ${evt.videoUrl || 'Mở Tab 3 Marketing & AI'}\n• Sẵn sàng duyệt đăng lên TikTok / Reels / Shorts!`,
         severity: 'INFO',
       });
     }
   });
+
+  // Pillar 1: Daily Auto-Video Scheduler (checks every minute against configured HH:MM in Vietnam timezone)
+  let lastAutoVideoDateKey = '';
+  const autoDailyVideoTimer = setInterval(() => {
+    const proSt = videoProConfig.getPublicStatus();
+    if (!proSt.autoDailyEnabled || !proSt.scheduleTime) return;
+    const nowVn = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+    const hh = String(nowVn.getHours()).padStart(2, '0');
+    const mm = String(nowVn.getMinutes()).padStart(2, '0');
+    const dayKey = `${nowVn.getFullYear()}-${nowVn.getMonth() + 1}-${nowVn.getDate()}`;
+    if (`${hh}:${mm}` === proSt.scheduleTime && lastAutoVideoDateKey !== dayKey) {
+      lastAutoVideoDateKey = dayKey;
+      try {
+        const baseUrl = resolvePublicBaseUrl(null);
+        const started = triggerScheduledPromoVideo(baseUrl);
+        console.log(`[AutoVideo Scheduler] Triggered daily promo video: ${started.title} (${started.jobId})`);
+      } catch (err) {
+        console.warn('[AutoVideo Scheduler] Failed:', err?.message);
+      }
+    }
+  }, 60_000);
 
   // Nightly 03:00 ICT Auto-Cleanup Cron (prunes server/temp > 48h & keeps newest 30 videos)
   const cleanupCron = cron.schedule(
@@ -1485,6 +1771,7 @@ async function bootstrap() {
     clearInterval(broadcastTimer);
     clearInterval(periodicZaloTimer);
     clearInterval(hardwareAlertTimer);
+    clearInterval(autoDailyVideoTimer);
     zaloAutoCron.stop();
     cleanupCron.stop();
     calendarSync.stopWatcher();

@@ -19,6 +19,9 @@ server/presenters/
 server/rendered_videos/
 server/assets/stock/
 server/ai_brain_config.json
+server/claw3d_ai_config.json
+server/claw3d_video_pro.json
+server/claw3d_supabase_config.json
 server/claw3d_db.json
 server/claw3d_users.json
 server/claw3d_calendar.json

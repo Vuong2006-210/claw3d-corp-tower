@@ -3,6 +3,7 @@ import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import axios from 'axios';
+import { videoProConfig } from './videoProConfig.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -30,7 +31,7 @@ export function saveDataUrlImageToJob(jobDir, dataUrl, baseName) {
  * Activated automatically when FAL_KEY is set; safely returns null otherwise (0ms overhead).
  */
 export async function tryGenerateLipSyncClip({ jobDir, sceneIndex, presenterPath, audioPath }) {
-  const falKey = (process.env.FAL_KEY || process.env.FAL_API_KEY || '').trim();
+  const falKey = videoProConfig.getFalKey();
   if (!falKey || !presenterPath || !audioPath) return null;
   if (!fs.existsSync(presenterPath) || !fs.existsSync(audioPath)) return null;
 

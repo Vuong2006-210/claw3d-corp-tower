@@ -1,4 +1,5 @@
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+import { videoProConfig } from './videoProConfig.js';
 
 const ALLOWED_VOICES = new Set([
   'vi-VN-HoaiMyNeural',
@@ -118,6 +119,36 @@ async function fetchVietnameseMp3Fallback(cleanText, lang = 'vi') {
   return merged;
 }
 
+async function tryElevenLabsVoiceClone(cleanText) {
+  const el = videoProConfig.getElevenLabsConfig();
+  if (!el.enabled) return null;
+  try {
+    const resp = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(el.voiceId)}`,
+      {
+        method: 'POST',
+        headers: {
+          'xi-api-key': el.apiKey,
+          'Content-Type': 'application/json',
+          Accept: 'audio/mpeg',
+        },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({
+          text: cleanText,
+          model_id: 'eleven_multilingual_v2',
+          voice_settings: { stability: 0.45, similarity_boost: 0.82 },
+        }),
+      }
+    );
+    if (!resp.ok) return null;
+    const ab = await resp.arrayBuffer();
+    const buf = Buffer.from(ab);
+    return buf.length > 512 ? buf : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function generateVietnameseTTSBuffer(
   rawText,
   voice = 'vi-VN-HoaiMyNeural',
@@ -136,7 +167,8 @@ export async function generateVietnameseTTSBuffer(
   const chosenVoice = ALLOWED_VOICES.has(voice) ? voice : 'vi-VN-HoaiMyNeural';
   const rate = sanitizeRate(options?.rate);
   const pitch = sanitizePitch(options?.pitch);
-  const cacheKey = `${chosenVoice}|${rate}|${pitch}::${cleanText}`;
+  const useClone = Boolean(options?.preferClonedVoice && videoProConfig.getElevenLabsConfig().enabled);
+  const cacheKey = `${useClone ? 'CLONE' : chosenVoice}|${rate}|${pitch}::${cleanText}`;
 
   if (ttsCache.has(cacheKey)) {
     const hit = ttsCache.get(cacheKey);
@@ -146,11 +178,16 @@ export async function generateVietnameseTTSBuffer(
   }
 
   let buffer = null;
-  try {
-    buffer = await tryMsEdgeTts(cleanText, chosenVoice, rate, pitch);
-  } catch {
-    const lang = chosenVoice.startsWith('en-') ? 'en' : 'vi';
-    buffer = await fetchVietnameseMp3Fallback(cleanText, lang);
+  if (useClone) {
+    buffer = await tryElevenLabsVoiceClone(cleanText);
+  }
+  if (!buffer) {
+    try {
+      buffer = await tryMsEdgeTts(cleanText, chosenVoice, rate, pitch);
+    } catch {
+      const lang = chosenVoice.startsWith('en-') ? 'en' : 'vi';
+      buffer = await fetchVietnameseMp3Fallback(cleanText, lang);
+    }
   }
 
   ttsCache.set(cacheKey, buffer);

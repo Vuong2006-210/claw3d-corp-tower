@@ -1,6 +1,7 @@
 import { AGENTS, AgentRole, ZONES } from '../shared/officeData';
 import { useBusinessStore } from '../store/businessStore';
 import { useOfficeStore } from '../store/officeStore';
+import { BACKEND_ORIGIN } from '../config/api';
 import { audioManager } from './AudioManager';
 import { getCharacterIdentity } from './CharacterVoiceProfiles';
 
@@ -407,4 +408,97 @@ export function speakAutonomousDialogue(from: AgentRole, to: AgentRole, line1: s
     isBossSpeaking ? 'MEETING' : 'AMBIENT',
     false
   );
+}
+
+/**
+ * Pillar 2B: Live Executive Voice-to-Voice 3D Meeting
+ * Sends Chairman's spoken/typed question to Gemini 3 -> gathers 3D leaders -> plays real-data multi-speaker answers sequentially!
+ */
+export async function startLiveChairmanVoiceMeeting(question: string): Promise<{
+  ok: boolean;
+  topicTitle: string;
+  source: string;
+  turns: MeetingTurn[];
+}> {
+  const office = useOfficeStore.getState();
+  if (audioManager.getVoiceMode() === 'OFF') {
+    office.setVoiceMode('FOCUS', { silent: true });
+  }
+
+  const cleanQ = question.trim() || 'Đánh giá doanh thu hôm nay và đề xuất giải pháp đẩy đơn nhanh nhất';
+
+  // Physically gather leadership in 3D conference room
+  const ws = office.ws;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'COMMAND', text: `/standup 🎙️ Họp trực tiếp: ${cleanQ.slice(0, 42)}` }));
+  }
+  office.setActiveFloor(1);
+  office.setFocusZone('ZONE_MEETING');
+  office.pushLocalOfficeChat({
+    category: 'CHAIRMAN',
+    sender: 'Chairman',
+    text: `🎙️ [Họp trực tiếp] ${cleanQ}`,
+  });
+
+  let turns: MeetingTurn[] = [];
+  let topicTitle = cleanQ.slice(0, 48);
+  let source = 'gemini-3';
+
+  try {
+    const resp = await fetch(`${BACKEND_ORIGIN}/api/ai/live-meeting`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: cleanQ }),
+    });
+    const data = (await resp.json()) as {
+      ok?: boolean;
+      topicTitle?: string;
+      source?: string;
+      turns?: MeetingTurn[];
+    };
+    if (data?.ok && Array.isArray(data.turns) && data.turns.length > 0) {
+      turns = data.turns;
+      topicTitle = data.topicTitle || topicTitle;
+      source = data.source || source;
+    }
+  } catch {
+    // fallback to live local turns
+  }
+
+  if (turns.length === 0) {
+    turns = buildMeetingTurns('STANDUP').slice(0, 4);
+    source = 'local-standup';
+  }
+
+  office.addNotification('info', `🎙️ Ban Giám Đốc đang thảo luận trực tiếp: "${topicTitle}"`);
+  audioManager.playNotification();
+
+  window.setTimeout(() => {
+    audioManager.enqueueDialogueSequence(
+      turns.map((turn, idx) => ({
+        role: turn.role,
+        text: turn.text,
+        pauseAfterMs: idx < turns.length - 1 ? 680 : 400,
+        onStart: () => {
+          applySpeakingVisual(turn.role, turn.text, turn.screen);
+          if (idx === turns.length - 1) {
+            office.addNotification('success', `✅ Kết thúc phiên họp trực tiếp: ${topicTitle}`);
+          }
+        },
+        onEnd:
+          idx === turns.length - 1
+            ? () => {
+                const liveWs = useOfficeStore.getState().ws;
+                if (liveWs && liveWs.readyState === WebSocket.OPEN) {
+                  liveWs.send(JSON.stringify({ type: 'COMMAND', text: '/endmeeting' }));
+                }
+              }
+            : undefined,
+      })),
+      'URGENT',
+      true
+    );
+  }, 1100);
+
+  return { ok: true, topicTitle, source, turns };
 }

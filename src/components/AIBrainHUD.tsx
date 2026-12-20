@@ -1,18 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Brain,
   MessageSquare,
+  Mic,
+  MicOff,
   Send,
   Settings,
   Sparkles,
+  Users,
   Volume2,
   X,
+  Zap,
 } from 'lucide-react';
 import { AgentRole } from '../shared/officeData';
 import { useBusinessStore } from '../store/businessStore';
 import { useOfficeStore } from '../store/officeStore';
+import { BACKEND_ORIGIN } from '../config/api';
 import { askAgentLLM, autoConnectAIBrain } from '../engine/LLMClient';
 import { audioManager } from '../engine/AudioManager';
+import { startLiveChairmanVoiceMeeting } from '../engine/MeetingVoiceDirector';
+import { syncBusinessWithCloud } from '../services/cloudSync';
 import { AIBrainConfigPanel } from './AIBrainConfigPanel';
 
 const QUICK_PROMPTS: { label: string; role: AgentRole; prompt: string }[] = [
@@ -48,6 +55,14 @@ const AGENT_CHOICES: { role: AgentRole; label: string }[] = [
   { role: '@HR', label: '@HR · Nhân Sự' },
 ];
 
+interface ExecutedToolBadge {
+  tool: string;
+  ok: boolean;
+  badge: string;
+  detail: string;
+  data?: { qrUrl?: string; jobId?: string; orderId?: string };
+}
+
 interface HistoryEntry {
   id: string;
   role: AgentRole;
@@ -56,7 +71,15 @@ interface HistoryEntry {
   provider: string;
   latencyMs?: number;
   time: string;
+  executed?: ExecutedToolBadge[];
 }
+
+const TOOL_QUICK_COMMANDS = [
+  { label: '📦 Nhập kho hàng sắp hết (+20)', prompt: 'Kiểm tra mã sắp hết và nhập thêm 20 cái vào kho thật' },
+  { label: '💳 Tạo đơn VIP + VietQR', prompt: 'Tạo đơn hàng cho anh Minh 1 gói CLAW-ENT kèm mã VietQR' },
+  { label: '📨 Bắn báo cáo Zalo ngay', prompt: 'Gửi báo cáo doanh thu hôm nay về Zalo ngay' },
+  { label: '🎬 Quay 1 Video AI có MC', prompt: 'Quay ngay 1 video quảng cáo có MC cho sản phẩm tồn nhiều nhất' },
+];
 
 /**
  * Floating Main-Screen AI Brain Command Center (accessible 1-click from Topbar `🧠 AI Brain`).
@@ -64,11 +87,13 @@ interface HistoryEntry {
  */
 export const AIBrainHUD: React.FC = () => {
   const [open, setOpen] = useState(false);
-  const [subTab, setSubTab] = useState<'ASK' | 'CONFIG'>('ASK');
+  const [subTab, setSubTab] = useState<'ASK' | 'TOOLS' | 'MEETING' | 'CONFIG'>('ASK');
   const [targetRole, setTargetRole] = useState<AgentRole>('@CEO');
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
+  const [listening, setListening] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const recogRef = useRef<{ stop: () => void } | null>(null);
 
   const aiStatus = useBusinessStore((s) => s.aiBrainStatus);
   const autoVoiceReply = useBusinessStore((s) => s.companyProfile.llmAutoVoiceReply ?? true);
@@ -98,6 +123,135 @@ export const AIBrainHUD: React.FC = () => {
   }, [open]);
 
   if (!open || showBusinessOS || cleanMode) return null;
+
+  const runToolAction = async (promptText: string) => {
+    const q = promptText.trim();
+    if (!q || thinking) return;
+    setThinking(true);
+    setInput('');
+    const t0 = Date.now();
+    try {
+      const resp = await fetch(`${BACKEND_ORIGIN}/api/ai/agent-action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: q }),
+      });
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        role?: AgentRole;
+        reply?: string;
+        modelUsed?: string;
+        executed?: ExecutedToolBadge[];
+        error?: string;
+      };
+      const office = useOfficeStore.getState();
+      const role = (data.role || '@COO') as AgentRole;
+      const replyText = data.ok ? data.reply || 'Đã thực thi xong!' : data.error || 'Không thực thi được lệnh.';
+
+      setHistory((prev) => [
+        {
+          id: `${Date.now()}`,
+          role,
+          prompt: q,
+          reply: replyText,
+          provider: `TOOL · ${data.modelUsed || 'gemini-3'}`,
+          latencyMs: Date.now() - t0,
+          time: office.officeTime,
+          executed: data.executed || [],
+        },
+        ...prev.slice(0, 7),
+      ]);
+
+      // Refresh frontend store from backend DB so new stock / order shows immediately
+      void syncBusinessWithCloud(false);
+
+      office.pushLocalOfficeChat({ category: 'CHAIRMAN', sender: 'Chairman', target: role, text: `⚡ [Sai việc thật] ${q}` });
+      office.pushLocalOfficeChat({ category: 'DIALOGUE', sender: role, target: 'Chairman', text: replyText });
+      office.dispatchAutonomousAction({
+        kind: 'DESK_WORK',
+        agent: role,
+        speech: replyText.slice(0, 95),
+        screen: `⚡ ĐÃ THỰC THI THẬT`,
+        animation: 'presenting',
+      });
+
+      if (autoVoiceReply) {
+        if (audioManager.getVoiceMode() === 'OFF') office.setVoiceMode('FOCUS', { silent: true });
+        audioManager.speakVietnamese(replyText, role, 'URGENT');
+      }
+    } finally {
+      setThinking(false);
+    }
+  };
+
+  const runLiveMeeting = async (questionText: string) => {
+    const q = questionText.trim();
+    if (!q || thinking) return;
+    setThinking(true);
+    setInput('');
+    const t0 = Date.now();
+    try {
+      const res = await startLiveChairmanVoiceMeeting(q);
+      const office = useOfficeStore.getState();
+      setHistory((prev) => [
+        {
+          id: `${Date.now()}`,
+          role: '@CEO',
+          prompt: `🎙️ Họp: ${q}`,
+          reply: res.turns.map((t) => `${t.role}: ${t.text}`).join('\n'),
+          provider: `HỌP 3D · ${res.source}`,
+          latencyMs: Date.now() - t0,
+          time: office.officeTime,
+        },
+        ...prev.slice(0, 7),
+      ]);
+    } finally {
+      setThinking(false);
+    }
+  };
+
+  const toggleVoiceMic = () => {
+    if (listening && recogRef.current) {
+      recogRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const SR =
+      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+    if (!SR) {
+      useOfficeStore.getState().addNotification('crisis', 'Trình duyệt chưa hỗ trợ thu âm giọng nói (hãy dùng Chrome/Edge).');
+      return;
+    }
+    const recog = new SR() as {
+      lang: string;
+      interimResults: boolean;
+      maxAlternatives: number;
+      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+    recog.lang = 'vi-VN';
+    recog.interimResults = false;
+    recog.maxAlternatives = 1;
+    recog.onresult = (ev) => {
+      const transcript = ev.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setInput(transcript);
+        if (subTab === 'MEETING') void runLiveMeeting(transcript);
+        else if (subTab === 'TOOLS') void runToolAction(transcript);
+        else void runPrompt(transcript);
+      }
+    };
+    recog.onerror = () => setListening(false);
+    recog.onend = () => setListening(false);
+    recogRef.current = recog;
+    setListening(true);
+    recog.start();
+  };
 
   const runPrompt = async (promptText: string, roleOverride?: AgentRole) => {
     const q = promptText.trim();
@@ -185,31 +339,55 @@ export const AIBrainHUD: React.FC = () => {
       </div>
 
       {/* Sub-Tab Bar */}
-      <div className="px-3 pt-2 pb-1.5 border-b border-white/10 flex items-center justify-between gap-2 bg-slate-950/50">
-        <div className="flex items-center gap-1">
+      <div className="px-3 pt-2 pb-1.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-1.5 bg-slate-950/50">
+        <div className="flex items-center gap-1 flex-wrap">
           <button
             type="button"
             onClick={() => setSubTab('ASK')}
-            className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 transition ${
+            className={`px-2.5 py-1.5 rounded-xl text-[10.5px] font-extrabold flex items-center gap-1 transition ${
               subTab === 'ASK'
                 ? 'bg-cyan-400 text-slate-950 shadow-md'
                 : 'bg-white/[0.05] text-slate-300 hover:bg-white/10'
             }`}
           >
-            <MessageSquare className="w-3.5 h-3.5" />
-            Hỏi AI Trực Tiếp
+            <MessageSquare className="w-3 h-3" />
+            Hỏi AI
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('TOOLS')}
+            className={`px-2.5 py-1.5 rounded-xl text-[10.5px] font-extrabold flex items-center gap-1 transition ${
+              subTab === 'TOOLS'
+                ? 'bg-amber-400 text-slate-950 shadow-md'
+                : 'bg-white/[0.05] text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            <Zap className="w-3 h-3" />
+            Sai việc thật
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('MEETING')}
+            className={`px-2.5 py-1.5 rounded-xl text-[10.5px] font-extrabold flex items-center gap-1 transition ${
+              subTab === 'MEETING'
+                ? 'bg-fuchsia-400 text-slate-950 shadow-md'
+                : 'bg-white/[0.05] text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            <Users className="w-3 h-3" />
+            Họp Mic 3D
           </button>
           <button
             type="button"
             onClick={() => setSubTab('CONFIG')}
-            className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 transition ${
+            className={`px-2 py-1.5 rounded-xl text-[10.5px] font-extrabold flex items-center gap-1 transition ${
               subTab === 'CONFIG'
                 ? 'bg-emerald-400 text-slate-950 shadow-md'
                 : 'bg-white/[0.05] text-slate-300 hover:bg-white/10'
             }`}
+            title="Cấu hình & API Key"
           >
-            <Settings className="w-3.5 h-3.5" />
-            Cấu Hình &amp; API Key
+            <Settings className="w-3 h-3" />
           </button>
         </div>
 
@@ -234,55 +412,109 @@ export const AIBrainHUD: React.FC = () => {
           <AIBrainConfigPanel compact />
         ) : (
           <>
-            {/* Quick Executive Prompt Chips */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-amber-400" />
-                  Hỏi nhanh 1 chạm (dữ liệu thật 6 phân hệ)
-                </span>
-                <select
-                  value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value as AgentRole)}
-                  className="bg-slate-900 border border-white/15 rounded-lg px-2 py-0.5 text-[10.5px] text-cyan-200 font-bold"
-                >
-                  {AGENT_CHOICES.map((a) => (
-                    <option key={a.role} value={a.role}>
-                      {a.label}
-                    </option>
+            {/* Quick Executive Prompt Chips (Adapts to ASK / TOOLS / MEETING mode) */}
+            {subTab === 'TOOLS' ? (
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1">
+                  <Zap className="w-3 h-3" />
+                  AI Thực Thi Việc Thật (Ghi DB · VietQR · Zalo · Video)
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {TOOL_QUICK_COMMANDS.map((tc) => (
+                    <button
+                      key={tc.label}
+                      type="button"
+                      disabled={thinking}
+                      onClick={() => void runToolAction(tc.prompt)}
+                      className="text-left px-2.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/25 border border-amber-400/30 text-[11px] font-bold text-amber-100 transition disabled:opacity-50"
+                    >
+                      {tc.label}
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {QUICK_PROMPTS.map((qp) => (
-                  <button
-                    key={qp.label}
-                    type="button"
-                    disabled={thinking}
-                    onClick={() => {
-                      setTargetRole(qp.role);
-                      void runPrompt(qp.prompt, qp.role);
-                    }}
-                    className="text-left px-2.5 py-2 rounded-xl bg-white/[0.05] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/45 text-[11px] font-bold text-slate-100 transition disabled:opacity-50"
+            ) : subTab === 'MEETING' ? (
+              <div className="p-2.5 rounded-xl bg-fuchsia-500/10 border border-fuchsia-400/30 space-y-1.5 text-[11px] text-fuchsia-100">
+                <div className="font-extrabold text-fuchsia-300 flex items-center gap-1.5">
+                  <Mic className="w-3.5 h-3.5" />
+                  Họp Đối Đáp Trực Tiếp Bằng Giọng Nói (Live Voice Meeting)
+                </div>
+                <p className="text-[10.5px] text-slate-300">
+                  Bấm nút <b>Mic đỏ</b> bên dưới hoặc gõ câu hỏi bất kỳ — <b>@CEO, @CFO, @CMO, @Sales</b> sẽ vào phòng họp 3D và thay phiên trả lời theo số liệu thật!
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-amber-400" />
+                    Hỏi nhanh 1 chạm (dữ liệu thật 6 phân hệ)
+                  </span>
+                  <select
+                    value={targetRole}
+                    onChange={(e) => setTargetRole(e.target.value as AgentRole)}
+                    className="bg-slate-900 border border-white/15 rounded-lg px-2 py-0.5 text-[10.5px] text-cyan-200 font-bold"
                   >
-                    {qp.label}
-                  </button>
-                ))}
+                    {AGENT_CHOICES.map((a) => (
+                      <option key={a.role} value={a.role}>
+                        {a.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {QUICK_PROMPTS.map((qp) => (
+                    <button
+                      key={qp.label}
+                      type="button"
+                      disabled={thinking}
+                      onClick={() => {
+                        setTargetRole(qp.role);
+                        void runPrompt(qp.prompt, qp.role);
+                      }}
+                      className="text-left px-2.5 py-2 rounded-xl bg-white/[0.05] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/45 text-[11px] font-bold text-slate-100 transition disabled:opacity-50"
+                    >
+                      {qp.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Free-form Prompt Input */}
+            {/* Free-form Prompt Input + Live Vietnamese Microphone */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                void runPrompt(input);
+                if (subTab === 'TOOLS') void runToolAction(input);
+                else if (subTab === 'MEETING') void runLiveMeeting(input);
+                else void runPrompt(input);
               }}
               className="flex gap-1.5"
             >
+              <button
+                type="button"
+                onClick={toggleVoiceMic}
+                className={`px-2.5 py-2 rounded-xl border font-bold text-xs flex items-center justify-center transition shrink-0 ${
+                  listening
+                    ? 'bg-rose-500 border-rose-300 text-white animate-pulse'
+                    : 'bg-white/[0.07] hover:bg-white/15 border-white/15 text-cyan-300'
+                }`}
+                title="Bấm để nói tiếng Việt trực tiếp (Web Speech API)"
+              >
+                {listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+              </button>
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder={`Hỏi ${targetRole} bất cứ điều gì về công ty...`}
+                placeholder={
+                  listening
+                    ? '🔴 Đang nghe Chủ tịch nói tiếng Việt...'
+                    : subTab === 'TOOLS'
+                    ? 'VD: Nhập thêm 20 cái CLAW-ENT hoặc gửi Zalo ngay...'
+                    : subTab === 'MEETING'
+                    ? 'Nói/gõ chủ đề họp để @CEO @CFO @CMO thảo luận...'
+                    : `Hỏi ${targetRole} bất cứ điều gì về công ty...`
+                }
                 className="flex-1 bg-slate-950/90 border border-cyan-500/35 focus:border-cyan-400 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
               />
               <button
@@ -291,7 +523,7 @@ export const AIBrainHUD: React.FC = () => {
                 className="px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 hover:brightness-110 disabled:opacity-40 text-slate-950 font-black text-xs flex items-center gap-1 transition shrink-0"
               >
                 <Send className="w-3.5 h-3.5" />
-                {thinking ? '...' : 'Hỏi'}
+                {thinking ? '...' : subTab === 'TOOLS' ? 'Chạy' : subTab === 'MEETING' ? 'Họp' : 'Hỏi'}
               </button>
             </form>
 
@@ -327,6 +559,33 @@ export const AIBrainHUD: React.FC = () => {
                   </div>
                   <div className="text-slate-400 text-[10.5px] italic">“{item.prompt}”</div>
                   <div className="text-slate-100 leading-relaxed whitespace-pre-line">{item.reply}</div>
+                  {item.executed && item.executed.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {item.executed.map((ex, idx) => (
+                        <div
+                          key={`${ex.tool}-${idx}`}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
+                            ex.ok
+                              ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                              : 'bg-rose-500/15 border-rose-400/40 text-rose-200'
+                          }`}
+                          title={ex.detail}
+                        >
+                          {ex.badge}
+                          {ex.data?.qrUrl && (
+                            <a
+                              href={ex.data.qrUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="ml-1.5 underline text-cyan-300"
+                            >
+                              Mở QR
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

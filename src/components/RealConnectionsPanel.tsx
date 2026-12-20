@@ -74,6 +74,36 @@ export const RealConnectionsPanel: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [authLocked, setAuthLocked] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showSupaForm, setShowSupaForm] = useState(false);
+  const [supaUrl, setSupaUrl] = useState('');
+  const [supaKey, setSupaKey] = useState('');
+
+  const handleSaveSupabase = async () => {
+    setSaving(true);
+    try {
+      const resp = await fetch(`${BACKEND_ORIGIN}/api/db/supabase-config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ url: supaUrl, key: supaKey }),
+      });
+      const data = await resp.json();
+      if (resp.ok && data.ok) {
+        setShowSupaForm(false);
+        setSupaKey('');
+        setMsg({ ok: true, text: '🟢 Đã kết nối & đồng bộ PostgreSQL Supabase Cloud thành công!' });
+        await loadAll();
+      } else {
+        setMsg({
+          ok: false,
+          text: data.error || 'Chưa kết nối được Supabase (kiểm tra URL/Key và bảng claw3d_state).',
+        });
+      }
+    } catch {
+      setMsg({ ok: false, text: 'Lỗi kết nối Backend.' });
+    } finally {
+      setSaving(false);
+    }
+  };
   const players = useMultiplayerStore((s) => s.players);
   const voiceRoom = useMultiplayerStore((s) => s.voiceRoom);
   const setVoiceState = useMultiplayerStore((s) => s.setVoiceState);
@@ -522,10 +552,46 @@ export const RealConnectionsPanel: React.FC = () => {
           </div>
 
           <div className="space-y-1 pt-1 border-t border-white/10">
-            <div className="text-[10px] font-bold text-pink-300 flex items-center gap-1">
-              <Film className="w-3 h-3" />
-              AI Video Studio (@nocvuong06):
+            <div className="flex items-center justify-between gap-1">
+              <div className="text-[10px] font-bold text-pink-300 flex items-center gap-1">
+                <Film className="w-3 h-3" />
+                AI Video Studio (@nocvuong06):
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSupaForm((v) => !v)}
+                className="text-[9.5px] font-extrabold text-violet-300 hover:text-white underline"
+              >
+                {dbStatus?.supabaseConnected ? 'Đổi Supabase' : '+ Gắn Supabase DB'}
+              </button>
             </div>
+            {showSupaForm && (
+              <div className="p-2 rounded-lg bg-slate-950/95 border border-violet-400/35 space-y-1.5">
+                <input
+                  value={supaUrl}
+                  onChange={(e) => setSupaUrl(e.target.value)}
+                  placeholder="https://xxxx.supabase.co"
+                  className="w-full px-2 py-1 rounded bg-slate-900 border border-white/15 text-[10px] text-white font-mono"
+                />
+                <div className="flex gap-1">
+                  <input
+                    type="password"
+                    value={supaKey}
+                    onChange={(e) => setSupaKey(e.target.value)}
+                    placeholder="SUPABASE_SERVICE_KEY"
+                    className="flex-1 px-2 py-1 rounded bg-slate-900 border border-white/15 text-[10px] text-white font-mono"
+                  />
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleSaveSupabase()}
+                    className="px-2 py-1 rounded bg-violet-400 text-slate-950 font-black text-[10px]"
+                  >
+                    Kết nối
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="flex flex-wrap gap-1">
               {videoProviders.map((vp) => (
                 <span

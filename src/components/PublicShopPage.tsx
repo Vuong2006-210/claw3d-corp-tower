@@ -2,17 +2,22 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
+  Bot,
   CheckCircle2,
   CreditCard,
+  MessageCircle,
   Minus,
   Package,
   Plus,
   QrCode,
   Search,
+  Send,
   ShoppingBag,
   Sparkles,
   Tag,
   Trash2,
+  Truck,
+  X,
   Zap,
 } from 'lucide-react';
 import { BACKEND_ORIGIN } from '../config/api';
@@ -69,6 +74,60 @@ export const PublicShopPage: React.FC = () => {
   const [placed, setPlaced] = useState<PlacedOrderResult | null>(null);
   const [isPaid, setIsPaid] = useState(false);
   const [simulatingPay, setSimulatingPay] = useState(false);
+
+  // Pillar 4A: Smart Shipping Estimate
+  const [shippingInfo, setShippingInfo] = useState<{ fee: number; carrier: string; eta: string }>({
+    fee: 0,
+    carrier: 'Miễn phí kích hoạt số',
+    eta: 'Ngay sau thanh toán',
+  });
+
+  // Pillar 4B: Public Order Tracking (/track & /track/ORD-...)
+  const [showTrackModal, setShowTrackModal] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.location.pathname.startsWith('/track');
+  });
+  const [trackQuery, setTrackQuery] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    const m = window.location.pathname.match(/^\/track\/(.+)$/);
+    return m ? decodeURIComponent(m[1]) : '';
+  });
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackedOrders, setTrackedOrders] = useState<
+    {
+      id: string;
+      customerName: string;
+      customerPhone?: string;
+      total: number;
+      paid: number;
+      debt: number;
+      shippingStatus?: string;
+      paymentMethod?: string;
+      createdAt?: string;
+      items?: { name?: string; sku?: string; qty: number }[];
+      vietQr?: { qrUrl: string; bankId: string; accountNo: string; memo: string; amount: number } | null;
+    }[]
+  >([]);
+  const [trackSearched, setTrackSearched] = useState(false);
+
+  // Pillar 4C: Floating AI Sales Consultant Chatbot (Gemini 3 + Real Live Stock)
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [chatSending, setChatSending] = useState(false);
+  const [chatMessages, setChatMessages] = useState<
+    {
+      id: string;
+      sender: 'ai' | 'user';
+      text: string;
+      recommended?: ShopProduct[];
+    }[]
+  >([
+    {
+      id: 'welcome',
+      sender: 'ai',
+      text: 'Xin chào! Mình là Trợ lý AI tư vấn 24/7. Bạn cần tìm gói phần mềm, thiết bị POS hay kiểm tra mã giảm giá (CLAW10 / VIP500K) cứ hỏi mình nhé!',
+    },
+  ]);
 
   const fetchCatalog = async () => {
     setLoading(true);
@@ -154,13 +213,96 @@ export const PublicShopPage: React.FC = () => {
   };
 
   const subtotal = cart.reduce((s, i) => s + i.product.price * i.qty, 0);
+  const hasHardwareInCart = cart.some((c) => /phần cứng|thiết bị/i.test(c.product.category));
   const discount =
     appliedVoucher === 'CLAW10'
       ? Math.round(subtotal * 0.1)
       : appliedVoucher === 'VIP500K'
       ? Math.min(500_000, subtotal)
       : 0;
-  const grandTotal = Math.max(0, subtotal - discount);
+  const grandTotal = Math.max(0, subtotal - discount + (cart.length > 0 ? shippingInfo.fee : 0));
+
+  useEffect(() => {
+    if (cart.length === 0) {
+      setShippingInfo({ fee: 0, carrier: 'Chọn sản phẩm để tính ship', eta: '' });
+      return;
+    }
+    let cancelled = false;
+    void fetch(`${BACKEND_ORIGIN}/api/shop/shipping-estimate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subtotal, address: customerAddress, hasHardware: hasHardwareInCart }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && d?.ok) {
+          setShippingInfo({ fee: Number(d.fee || 0), carrier: d.carrier || '', eta: d.eta || '' });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cart.length, subtotal, customerAddress, hasHardwareInCart]);
+
+  const handleTrackSearch = async (queryOverride?: string) => {
+    const q = (queryOverride ?? trackQuery).trim();
+    if (!q) return;
+    setTrackLoading(true);
+    setTrackSearched(true);
+    try {
+      const resp = await fetch(`${BACKEND_ORIGIN}/api/shop/track/${encodeURIComponent(q)}`);
+      const data = await resp.json();
+      if (data?.ok && Array.isArray(data.orders)) {
+        setTrackedOrders(data.orders);
+      } else {
+        setTrackedOrders([]);
+      }
+    } catch {
+      setTrackedOrders([]);
+    } finally {
+      setTrackLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (showTrackModal && trackQuery.trim()) {
+      void handleTrackSearch(trackQuery);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSendShopAiChat = async (textOverride?: string) => {
+    const msg = (textOverride ?? chatInput).trim();
+    if (!msg || chatSending) return;
+    setChatInput('');
+    setChatMessages((prev) => [...prev, { id: `u-${Date.now()}`, sender: 'user', text: msg }]);
+    setChatSending(true);
+    try {
+      const resp = await fetch(`${BACKEND_ORIGIN}/api/shop/ai-chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg }),
+      });
+      const data = (await resp.json()) as { ok?: boolean; reply?: string; recommended?: ShopProduct[] };
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          sender: 'ai',
+          text: data?.reply || 'Mình đã ghi nhận câu hỏi, bạn chọn sản phẩm hoặc để lại SĐT để đội ngũ hỗ trợ ngay nhé!',
+          recommended: Array.isArray(data?.recommended) ? data.recommended : undefined,
+        },
+      ]);
+    } catch {
+      setChatMessages((prev) => [
+        ...prev,
+        { id: `e-${Date.now()}`, sender: 'ai', text: 'Kết nối AI tạm gián đoạn, bạn thử hỏi lại sau vài giây nhé!' },
+      ]);
+    } finally {
+      setChatSending(false);
+    }
+  };
 
   const handleApplyVoucher = () => {
     const code = voucherInput.trim().toUpperCase();
@@ -243,13 +385,23 @@ export const PublicShopPage: React.FC = () => {
             </div>
           </div>
 
-          <a
-            href="/"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/15 border border-white/10 text-xs font-bold text-slate-200 transition shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Về Văn phòng 3D
-          </a>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowTrackModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs font-extrabold text-cyan-200 transition"
+            >
+              <Truck className="w-3.5 h-3.5" />
+              Tra cứu đơn
+            </button>
+            <a
+              href="/"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/15 border border-white/10 text-xs font-bold text-slate-200 transition shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Về Văn phòng 3D
+            </a>
+          </div>
         </div>
       </header>
 
@@ -422,6 +574,14 @@ export const PublicShopPage: React.FC = () => {
                 <span className="font-mono">-{fmtVnd(discount)}</span>
               </div>
             )}
+            {cart.length > 0 && (
+              <div className="flex justify-between text-cyan-200">
+                <span className="truncate pr-2">🚚 {shippingInfo.carrier}:</span>
+                <span className="font-mono shrink-0">
+                  {shippingInfo.fee > 0 ? fmtVnd(shippingInfo.fee) : 'Miễn phí'}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between text-sm font-black text-emerald-400 pt-1 border-t border-white/10">
               <span>Tổng thanh toán:</span>
               <span className="font-mono">{fmtVnd(grandTotal)}</span>
@@ -554,6 +714,236 @@ export const PublicShopPage: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Order Tracking Modal (/track & /track/ORD-...) */}
+      {showTrackModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="max-w-lg w-full max-h-[85vh] rounded-3xl bg-slate-950 border border-cyan-400/40 p-5 flex flex-col gap-3 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-black text-white">
+                <Truck className="w-5 h-5 text-cyan-400" />
+                Tra Cứu Trạng Thái Đơn Hàng &amp; Vận Đơn
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTrackModal(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleTrackSearch();
+              }}
+              className="flex gap-2"
+            >
+              <input
+                value={trackQuery}
+                onChange={(e) => setTrackQuery(e.target.value)}
+                placeholder="Nhập Mã đơn (ORD-...) hoặc Số điện thoại đặt hàng..."
+                className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-xs text-white"
+              />
+              <button
+                type="submit"
+                disabled={trackLoading}
+                className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs shrink-0"
+              >
+                {trackLoading ? '...' : 'Tra cứu'}
+              </button>
+            </form>
+
+            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+              {trackSearched && !trackLoading && trackedOrders.length === 0 && (
+                <div className="p-5 rounded-2xl bg-slate-900/80 border border-white/10 text-center text-xs text-slate-400">
+                  Không tìm thấy đơn hàng khớp với &ldquo;{trackQuery}&rdquo;. Kiểm tra lại mã đơn hoặc SĐT bạn đã đặt nhé!
+                </div>
+              )}
+
+              {trackedOrders.map((ord) => {
+                const isPaidOrd = Number(ord.debt || 0) <= 0;
+                const stepIdx =
+                  ord.shippingStatus === 'Hoàn thành'
+                    ? 3
+                    : ord.shippingStatus === 'Đang giao hàng'
+                    ? 2
+                    : isPaidOrd
+                    ? 1
+                    : 0;
+                const steps = ['Đặt đơn', 'Thanh toán', 'Giao vận', 'Hoàn tất'];
+                return (
+                  <div key={ord.id} className="p-3.5 rounded-2xl bg-slate-900/90 border border-white/12 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-black text-white">{ord.id} · {ord.customerName}</div>
+                        <div className="text-[10.5px] text-slate-400">{ord.createdAt || 'Đơn mới'}</div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          isPaidOrd
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                            : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
+                        }`}
+                      >
+                        {isPaidOrd ? '✅ Đã thanh toán' : `⏳ Còn nợ ${fmtVnd(ord.debt)}`}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1 text-center text-[9.5px]">
+                      {steps.map((stLabel, idx) => (
+                        <div
+                          key={stLabel}
+                          className={`py-1 rounded-lg font-bold border ${
+                            idx <= stepIdx
+                              ? 'bg-cyan-500/20 border-cyan-400/45 text-cyan-200'
+                              : 'bg-slate-950 border-white/10 text-slate-500'
+                          }`}
+                        >
+                          {idx <= stepIdx ? '✓ ' : ''}
+                          {stLabel}
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 border-t border-white/10 text-[11px]">
+                      <span className="text-slate-300">
+                        Tổng tiền: <b className="text-emerald-300 font-mono">{fmtVnd(ord.total)}</b>
+                      </span>
+                      {ord.vietQr?.qrUrl && (
+                        <a
+                          href={ord.vietQr.qrUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-black text-[10.5px]"
+                        >
+                          📲 Quét VietQR ngay
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating AI Sales Consultant Chatbot (Bottom-Right) */}
+      <div className="fixed bottom-4 right-4 z-40">
+        {chatOpen ? (
+          <div className="w-[min(360px,calc(100vw-2rem))] h-[460px] rounded-3xl bg-[#0B1120]/95 backdrop-blur-2xl border border-cyan-400/40 shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-4 py-3 bg-gradient-to-r from-cyan-950/90 to-emerald-950/70 border-b border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-emerald-400 text-slate-950 flex items-center justify-center">
+                  <Bot className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <div className="text-xs font-black text-white flex items-center gap-1.5">
+                    Trợ Lý AI Bán Hàng 24/7
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  </div>
+                  <div className="text-[10px] text-cyan-200">Gemini 3 · Kiểm tra tồn kho &amp; giá thật</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
+              {chatMessages.map((m) => (
+                <div key={m.id} className={`flex flex-col ${m.sender === 'user' ? 'items-end' : 'items-start'} gap-1.5`}>
+                  <div
+                    className={`max-w-[88%] px-3 py-2 rounded-2xl leading-relaxed ${
+                      m.sender === 'user'
+                        ? 'bg-cyan-400 text-slate-950 font-bold rounded-br-sm'
+                        : 'bg-slate-900 border border-white/10 text-slate-100 rounded-bl-sm'
+                    }`}
+                  >
+                    {m.text}
+                  </div>
+                  {m.recommended && m.recommended.length > 0 && (
+                    <div className="w-full space-y-1.5">
+                      {m.recommended.map((rp) => (
+                        <div
+                          key={rp.id}
+                          className="p-2 rounded-xl bg-slate-900/90 border border-emerald-400/30 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-bold text-white truncate">{rp.name}</div>
+                            <div className="text-[10px] text-emerald-300 font-mono">
+                              {fmtVnd(rp.price)} · Còn {rp.stock}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => addToCart(rp)}
+                            className="px-2 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[10px] shrink-0"
+                          >
+                            + Giỏ
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {chatSending && (
+                <div className="text-[11px] text-cyan-300 animate-pulse">🤖 AI đang kiểm tra kho hàng...</div>
+              )}
+            </div>
+
+            <div className="px-3 pb-1.5 flex gap-1 overflow-x-auto">
+              {['Gợi ý gói bán chạy?', 'Có mã giảm giá không?', 'Phí ship bao nhiêu?'].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => void handleSendShopAiChat(q)}
+                  className="px-2 py-1 rounded-full bg-white/[0.06] hover:bg-cyan-500/20 border border-white/10 text-[10px] text-cyan-200 whitespace-nowrap"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSendShopAiChat();
+              }}
+              className="p-2.5 border-t border-white/10 flex gap-1.5"
+            >
+              <input
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Hỏi AI về sản phẩm, giá, tồn kho..."
+                className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs text-white"
+              />
+              <button
+                type="submit"
+                disabled={chatSending || !chatInput.trim()}
+                className="px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black disabled:opacity-40"
+              >
+                <Send className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            className="flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 hover:brightness-110 text-slate-950 font-black text-xs shadow-2xl shadow-cyan-500/35 transition"
+          >
+            <MessageCircle className="w-4 h-4" />
+            AI Tư vấn 24/7
+          </button>
+        )}
+      </div>
     </div>
   );
 };

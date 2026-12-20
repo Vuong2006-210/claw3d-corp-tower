@@ -2,6 +2,22 @@ import fs from 'fs';
 import { dataFilePath, resolveDataDir } from './dataDir.js';
 
 const LOCAL_DB_FILE = dataFilePath('claw3d_db.json');
+const SUPABASE_CFG_FILE = dataFilePath('claw3d_supabase_config.json');
+
+function loadSavedSupabaseCfg() {
+  try {
+    if (fs.existsSync(SUPABASE_CFG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(SUPABASE_CFG_FILE, 'utf-8'));
+      return {
+        url: String(parsed?.url || '').trim().replace(/\/+$/, ''),
+        key: String(parsed?.key || '').trim(),
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { url: '', key: '' };
+}
 
 const DEFAULT_PRODUCTS = [
   { id: 'P1', sku: 'CLAW-ENT', name: 'Gói CLAW3D Enterprise HQ (Năm)', price: 15000000, cost: 4000000, stock: 18, category: 'Phần mềm & AI' },
@@ -71,11 +87,51 @@ function loadLocalDb() {
 class ClawDatabase {
   constructor() {
     this.data = loadLocalDb();
-    this.supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-    this.supabaseKey = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
+    const saved = loadSavedSupabaseCfg();
+    this.supabaseUrl = (process.env.SUPABASE_URL || saved.url || '').trim().replace(/\/+$/, '');
+    this.supabaseKey = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || saved.key || '').trim();
     this.supabaseConnected = false;
     this.lastSupabaseError = null;
     this.lastSupabaseSyncAt = null;
+  }
+
+  async configureSupabase({ url, key }) {
+    const cleanUrl = String(url || '').trim().replace(/\/+$/, '');
+    const cleanKey = String(key || '').trim();
+    if (!cleanUrl || !cleanUrl.startsWith('https://')) {
+      return { ok: false, error: 'Supabase URL phải bắt đầu bằng https://...' };
+    }
+    if (!cleanKey || cleanKey.length < 20) {
+      return { ok: false, error: 'Supabase Service/Anon Key không hợp lệ.' };
+    }
+    this.supabaseUrl = cleanUrl;
+    this.supabaseKey = cleanKey;
+    try {
+      fs.writeFileSync(SUPABASE_CFG_FILE, JSON.stringify({ url: cleanUrl, key: cleanKey }, null, 2), 'utf-8');
+    } catch {
+      // ignore disk warning
+    }
+    const syncRes = await this.pushToSupabase();
+    return {
+      ok: Boolean(syncRes.ok),
+      error: syncRes.error || null,
+      driver: this.getDriverInfo(),
+    };
+  }
+
+  trackOrders(rawQuery) {
+    const q = String(rawQuery || '').trim().toLowerCase();
+    const cleanDigits = q.replace(/\D/g, '');
+    if (!q) return [];
+    return (this.data.orders || [])
+      .filter((o) => {
+        const idMatch = String(o.id || '').toLowerCase() === q || String(o.id || '').toLowerCase().includes(q);
+        const refMatch = String(o.paymentRef || '').toLowerCase().includes(q);
+        const phoneDigits = String(o.customerPhone || '').replace(/\D/g, '');
+        const phoneMatch = cleanDigits.length >= 6 && phoneDigits.includes(cleanDigits);
+        return idMatch || refMatch || phoneMatch;
+      })
+      .slice(0, 10);
   }
 
   getDriverInfo() {

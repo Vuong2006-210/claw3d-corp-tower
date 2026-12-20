@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   KeyRound,
+  Mic2,
+  Play,
   Sparkles,
   Trash2,
   Upload,
@@ -11,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AI_VIDEO_API_BASE as API_BASE, toAbsoluteBackendUrl } from '../config/api';
+import { getAuthHeaders } from '../services/authService';
 import { useBusinessStore } from '../store/businessStore';
 import { saveAiBrainConfig, testLLMConnection } from '../engine/LLMClient';
 import { TtsVoiceId } from '../engine/VideoGenerator';
@@ -64,6 +70,50 @@ export const PresenterStudioCard: React.FC<PresenterStudioCardProps> = ({
   const [testingGemini, setTestingGemini] = useState(false);
   const [geminiNotice, setGeminiNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // Studio Pro: Real Lip-Sync (Fal.ai), Voice Clone (ElevenLabs) & Auto-Daily Video Scheduler
+  const [showProDrawer, setShowProDrawer] = useState(false);
+  const [proStatus, setProStatus] = useState<{
+    lipSyncEnabled: boolean;
+    lipSyncReady: boolean;
+    falKeyPreview: string;
+    voiceCloneEnabled: boolean;
+    voiceCloneReady: boolean;
+    elevenLabsKeyPreview: string;
+    elevenLabsVoiceId: string;
+    autoDailyEnabled: boolean;
+    scheduleTime: string;
+    targetPlatform: string;
+    autoSendZaloApproval: boolean;
+    lastRunAt?: string | null;
+    pendingApproval?: {
+      jobId: string;
+      title: string;
+      videoUrl?: string | null;
+      status: string;
+      createdAt?: string;
+    } | null;
+  } | null>(null);
+  const [falKeyInput, setFalKeyInput] = useState('');
+  const [elKeyInput, setElKeyInput] = useState('');
+  const [elVoiceIdInput, setElVoiceIdInput] = useState('');
+  const [schedTime, setSchedTime] = useState('09:00');
+  const [proSaving, setProSaving] = useState(false);
+  const [proMsg, setProMsg] = useState<string | null>(null);
+
+  const loadProConfig = useCallback(async () => {
+    try {
+      const resp = await fetch(`${API_BASE}/pro-config`);
+      const data = await resp.json();
+      if (data?.ok) {
+        setProStatus(data);
+        setElVoiceIdInput(data.elevenLabsVoiceId || '');
+        setSchedTime(data.scheduleTime || '09:00');
+      }
+    } catch {
+      // ignore offline
+    }
+  }, []);
+
   const loadPresenters = useCallback(async () => {
     try {
       const resp = await fetch(`${API_BASE}/presenters`);
@@ -88,7 +138,74 @@ export const PresenterStudioCard: React.FC<PresenterStudioCardProps> = ({
 
   useEffect(() => {
     void loadPresenters();
-  }, [loadPresenters]);
+    void loadProConfig();
+  }, [loadPresenters, loadProConfig]);
+
+  const handleSaveProConfig = async (patch: Record<string, unknown>) => {
+    setProSaving(true);
+    setProMsg(null);
+    try {
+      const resp = await fetch(`${API_BASE}/pro-config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify(patch),
+      });
+      const data = await resp.json();
+      if (resp.ok && data?.ok) {
+        setProStatus(data);
+        setFalKeyInput('');
+        setElKeyInput('');
+        setProMsg('✅ Đã lưu cấu hình Studio Pro vào /data!');
+      } else {
+        setProMsg(`⚠️ ${data?.error || 'Không lưu được cấu hình Studio Pro.'}`);
+      }
+    } catch {
+      setProMsg('⚠️ Lỗi kết nối máy chủ.');
+    } finally {
+      setProSaving(false);
+    }
+  };
+
+  const handleRunAutoScheduleNow = async () => {
+    setProSaving(true);
+    setProMsg('🎬 Đang kích hoạt tự động quay video sản phẩm & gửi Zalo duyệt...');
+    try {
+      const resp = await fetch(`${API_BASE}/pro-scheduler/run-now`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ presenterId: selectedPresenterId || undefined }),
+      });
+      const data = await resp.json();
+      if (resp.ok && data?.ok) {
+        setProStatus(data.proStatus || proStatus);
+        setProMsg(`🚀 Đã khởi chạy dựng video "${data.title}" (Job: ${data.jobId}) — xong sẽ tự báo Zalo duyệt!`);
+      } else {
+        setProMsg(`⚠️ ${data?.error || 'Không chạy được lịch tự động.'}`);
+      }
+    } catch {
+      setProMsg('⚠️ Không kết nối được máy chủ.');
+    } finally {
+      setProSaving(false);
+    }
+  };
+
+  const handleApprovePendingVideo = async () => {
+    setProSaving(true);
+    try {
+      const resp = await fetch(`${API_BASE}/pro-scheduler/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ note: 'Chủ tịch đã duyệt đăng' }),
+      });
+      const data = await resp.json();
+      if (resp.ok && data?.ok) {
+        setProStatus(data);
+        setProMsg('✅ Đã duyệt đăng video tự động lên kênh!');
+      }
+    } finally {
+      setProSaving(false);
+    }
+  };
 
   const activePresenter = presenters.find((p) => p.id === selectedPresenterId) || null;
 
@@ -450,6 +567,193 @@ export const PresenterStudioCard: React.FC<PresenterStudioCardProps> = ({
         {uploadError && (
           <div className="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-400/40 text-rose-300 text-[10.5px] font-semibold">
             {uploadError}
+          </div>
+        )}
+      </div>
+
+      {/* 3. Studio Pro Drawer: Real Lip-Sync (Fal.ai), Voice Clone (ElevenLabs) & Auto-Daily Scheduler */}
+      <div className="rounded-xl bg-slate-950/75 border border-fuchsia-400/30 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowProDrawer((v) => !v)}
+          className="w-full px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-white/[0.03] transition"
+        >
+          <div className="flex items-center gap-2 font-extrabold text-fuchsia-200">
+            <Mic2 className="w-3.5 h-3.5 text-fuchsia-400" />
+            <span>Studio Pro: Lip-Sync Thật · Nhái Giọng · Lịch Tự Quay</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[9.5px] bg-fuchsia-500/15 border border-fuchsia-400/35 text-fuchsia-200">
+              {proStatus?.lipSyncReady ? 'Lip-Sync BẬT' : 'Talking MC Free'}
+            </span>
+            {proStatus?.voiceCloneReady && (
+              <span className="px-1.5 py-0.5 rounded-full text-[9.5px] bg-emerald-500/20 border border-emerald-400/35 text-emerald-200">
+                🎙️ Voice Clone BẬT
+              </span>
+            )}
+            {proStatus?.autoDailyEnabled && (
+              <span className="px-1.5 py-0.5 rounded-full text-[9.5px] bg-cyan-500/20 border border-cyan-400/35 text-cyan-200">
+                ⏰ {proStatus.scheduleTime}
+              </span>
+            )}
+          </div>
+          {showProDrawer ? (
+            <ChevronUp className="w-4 h-4 text-slate-400" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-400" />
+          )}
+        </button>
+
+        {showProDrawer && (
+          <div className="px-3 pb-3 pt-2 border-t border-white/10 space-y-2.5 text-[11px]">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <div className="p-2.5 rounded-xl bg-slate-900/90 border border-white/10 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-cyan-200">👄 Nhép miệng thật (Fal SadTalker)</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveProConfig({ lipSyncEnabled: !proStatus?.lipSyncEnabled })}
+                    className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                      proStatus?.lipSyncEnabled ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 text-slate-300'
+                    }`}
+                  >
+                    {proStatus?.lipSyncEnabled ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+                  </button>
+                </div>
+                <div className="flex gap-1.5">
+                  <input
+                    type="password"
+                    value={falKeyInput}
+                    onChange={(e) => setFalKeyInput(e.target.value)}
+                    placeholder={proStatus?.falKeyPreview || 'Dán FAL_KEY (fal.ai)...'}
+                    className="flex-1 px-2 py-1 rounded-lg bg-slate-950 border border-white/15 text-white font-mono text-[10.5px]"
+                  />
+                  <button
+                    type="button"
+                    disabled={proSaving}
+                    onClick={() => void handleSaveProConfig({ falApiKey: falKeyInput, lipSyncEnabled: true })}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-black text-[10.5px]"
+                  >
+                    Lưu
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-900/90 border border-white/10 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-fuchsia-200">🎙️ Nhái giọng thật (ElevenLabs)</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveProConfig({ voiceCloneEnabled: !proStatus?.voiceCloneEnabled })}
+                    className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                      proStatus?.voiceCloneEnabled ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 text-slate-300'
+                    }`}
+                  >
+                    {proStatus?.voiceCloneEnabled ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="password"
+                    value={elKeyInput}
+                    onChange={(e) => setElKeyInput(e.target.value)}
+                    placeholder={proStatus?.elevenLabsKeyPreview || 'API Key ElevenLabs'}
+                    className="px-2 py-1 rounded-lg bg-slate-950 border border-white/15 text-white font-mono text-[10.5px]"
+                  />
+                  <div className="flex gap-1">
+                    <input
+                      value={elVoiceIdInput}
+                      onChange={(e) => setElVoiceIdInput(e.target.value)}
+                      placeholder="Voice ID của bạn"
+                      className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-slate-950 border border-white/15 text-white font-mono text-[10.5px]"
+                    />
+                    <button
+                      type="button"
+                      disabled={proSaving}
+                      onClick={() =>
+                        void handleSaveProConfig({
+                          elevenLabsApiKey: elKeyInput || undefined,
+                          elevenLabsVoiceId: elVoiceIdInput,
+                          voiceCloneEnabled: true,
+                        })
+                      }
+                      className="px-2 py-1 rounded-lg bg-fuchsia-400 text-slate-950 font-black text-[10.5px]"
+                    >
+                      Lưu
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-gradient-to-r from-slate-900/90 to-indigo-950/60 border border-indigo-400/30 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <CalendarClock className="w-4 h-4 text-amber-300" />
+                <span className="font-bold text-white">Tự quay video sản phẩm hằng ngày &amp; gửi Zalo duyệt:</span>
+                <input
+                  type="time"
+                  value={schedTime}
+                  onChange={(e) => setSchedTime(e.target.value)}
+                  className="px-2 py-0.5 rounded-lg bg-slate-950 border border-white/15 text-amber-300 font-mono text-[11px]"
+                />
+                <button
+                  type="button"
+                  disabled={proSaving}
+                  onClick={() =>
+                    void handleSaveProConfig({
+                      autoDailyEnabled: !proStatus?.autoDailyEnabled,
+                      scheduleTime: schedTime,
+                      autoSendZaloApproval: true,
+                    })
+                  }
+                  className={`px-2.5 py-1 rounded-lg font-black text-[10.5px] ${
+                    proStatus?.autoDailyEnabled
+                      ? 'bg-emerald-400 text-slate-950'
+                      : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  }`}
+                >
+                  {proStatus?.autoDailyEnabled ? '✅ Lịch tự động: BẬT' : '⏰ Bật lịch tự động'}
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={proSaving}
+                onClick={() => void handleRunAutoScheduleNow()}
+                className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-400 to-rose-400 text-slate-950 font-black text-[10.5px] inline-flex items-center gap-1"
+              >
+                <Play className="w-3 h-3" />
+                Quay thử 1 video ngay
+              </button>
+            </div>
+
+            {proStatus?.pendingApproval && (
+              <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-400/35 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[10.5px] text-emerald-200">
+                  🎬 Video tự động gần nhất: <b>{proStatus.pendingApproval.title}</b> ({proStatus.pendingApproval.status})
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {proStatus.pendingApproval.videoUrl && (
+                    <a
+                      href={toAbsoluteBackendUrl(proStatus.pendingApproval.videoUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2 py-0.5 rounded bg-white/10 text-cyan-200 font-bold"
+                    >
+                      Xem MP4
+                    </a>
+                  )}
+                  {proStatus.pendingApproval.status !== 'APPROVED' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleApprovePendingVideo()}
+                      className="px-2.5 py-0.5 rounded bg-emerald-400 text-slate-950 font-black"
+                    >
+                      ✅ Duyệt đăng ngay
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {proMsg && <div className="text-[10.5px] text-cyan-200 font-semibold">{proMsg}</div>}
           </div>
         )}
       </div>

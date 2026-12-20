@@ -90,7 +90,8 @@ class AppErrorBoundary extends Component<
 export function App() {
   const pathname = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : '';
   const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-  const isPublicShop = pathname === '/shop' || searchParams?.get('shop') === '1';
+  const isPublicShop =
+    pathname === '/shop' || pathname === '/track' || pathname.startsWith('/track/') || searchParams?.get('shop') === '1';
   const defaultMobile =
     pathname === '/mobile' ||
     searchParams?.get('mobile') === '1' ||

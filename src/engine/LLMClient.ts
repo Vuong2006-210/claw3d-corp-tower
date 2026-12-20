@@ -1,4 +1,5 @@
 import { BACKEND_ORIGIN } from '../config/api';
+import { getAuthHeaders } from '../services/authService';
 import { AGENTS, AgentRole } from '../shared/officeData';
 import {
   AIBrainLiveStatus,
@@ -234,7 +235,7 @@ export async function saveAiBrainConfig(patch: {
   try {
     const resp = await fetch(`${BACKEND_ORIGIN}/api/ai/config`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(patch),
     });
     const data = await resp.json();

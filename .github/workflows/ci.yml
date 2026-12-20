@@ -1,0 +1,36 @@
+name: CLAW3D CI — Build & Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Backend JavaScript syntax checks
+        run: |
+          for f in server/*.js; do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: Production Vite build
+        run: npm run build

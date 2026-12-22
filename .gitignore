@@ -40,3 +40,5 @@ server/zalo_report_history.json
 .agent/qa-screenshots/
 .DS_Store
 Thumbs.db
+*.pptx
+~$*

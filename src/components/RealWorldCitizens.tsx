@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LightingMode } from '../shared/officeData';
+import { SleekMotorbikeModel } from './SleekVehiclesKit';
 
 interface RealWorldCitizensProps {
   lightingMode: LightingMode;
@@ -824,25 +825,18 @@ export const RealWorldCitizens: React.FC<RealWorldCitizensProps> = React.memo(({
           }}
           position={[sc.offset, -0.52, sc.z]}
         >
-          <mesh position={[0, 0.42, 0]}>
-            <boxGeometry args={[0.55, 0.42, 1.75]} />
-            <meshStandardMaterial color={sc.body} roughness={0.35} metalness={0.35} />
+          <SleekMotorbikeModel bodyColor={sc.body} boxColor={sc.box} showDeliveryBox={true} />
+          <mesh position={[0, 1.12, -0.02]} rotation={[0.12, 0, 0]}>
+            <capsuleGeometry args={[0.16, 0.24, 6, 10]} />
+            <meshStandardMaterial color={sc.shirt} roughness={0.5} />
           </mesh>
-          <mesh position={[0, 0.72, 0.82]}>
-            <boxGeometry args={[0.28, 0.16, 0.1]} />
-            <meshBasicMaterial color="#fef08a" toneMapped={false} />
-          </mesh>
-          <mesh position={[0, 0.88, -0.56]}>
-            <boxGeometry args={[0.52, 0.46, 0.52]} />
-            <meshStandardMaterial color={sc.box} roughness={0.45} />
-          </mesh>
-          <mesh position={[0, 1.08, 0.08]}>
-            <capsuleGeometry args={[0.165, 0.24, 6, 10]} />
-            <meshStandardMaterial color={sc.shirt} />
-          </mesh>
-          <mesh position={[0, 1.46, 0.1]}>
+          <mesh position={[0, 1.48, 0.06]}>
             <sphereGeometry args={[0.17, 10, 10]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.25} />
+            <meshStandardMaterial color="#0f172a" metalness={0.35} roughness={0.22} />
+          </mesh>
+          <mesh position={[0, 1.48, 0.19]}>
+            <boxGeometry args={[0.22, 0.075, 0.06]} />
+            <meshStandardMaterial color="#38bdf8" metalness={0.75} roughness={0.12} />
           </mesh>
         </group>
       ))}

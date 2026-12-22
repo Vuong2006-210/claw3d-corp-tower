@@ -5,6 +5,19 @@ import { LightingMode } from '../shared/officeData';
 import { useOfficeStore } from '../store/officeStore';
 import { OfficeTextures } from '../utils/textures';
 import { RealWorldCitizens } from './RealWorldCitizens';
+import {
+  ExecutiveJetModel,
+  LuxuryHelicopterModel,
+  SculptedBirdModel,
+  SleekCarModel,
+  SleekMotorbikeModel,
+} from './SleekVehiclesKit';
+
+const BOULEVARD_BIKES = [
+  { body: '#ef4444', box: '#f97316', helmet: '#0f172a', shirt: '#f8fafc', z: 37.8, dir: 1, speed: 9.8, offset: -36 },
+  { body: '#0284c7', box: '#10b981', helmet: '#f8fafc', shirt: '#0f172a', z: 43.2, dir: -1, speed: 10.6, offset: 28 },
+  { body: '#f59e0b', box: '#1e293b', helmet: '#1e293b', shirt: '#fbbf24', z: 38.4, dir: 1, speed: 8.9, offset: 42 },
+];
 
 interface OutdoorLivingWorldProps {
   lightingMode: LightingMode;
@@ -53,13 +66,15 @@ export const OutdoorLivingWorld: React.FC<OutdoorLivingWorldProps> = React.memo(
   const fountainDropsRef = useRef<THREE.InstancedMesh>(null);
   const skytrainRef = useRef<THREE.Group>(null);
   const heliRef = useRef<THREE.Group>(null);
-  const heliMainRotorRef = useRef<THREE.Mesh>(null);
-  const heliTailRotorRef = useRef<THREE.Mesh>(null);
+  const heliMainRotorRef = useRef<THREE.Group>(null);
+  const heliTailRotorRef = useRef<THREE.Group>(null);
+  const jetRef = useRef<THREE.Group>(null);
   const balloonRef = useRef<THREE.Group>(null);
   const boatRef = useRef<THREE.Group>(null);
   const swan1Ref = useRef<THREE.Group>(null);
   const swan2Ref = useRef<THREE.Group>(null);
   const carRefs = useRef<(THREE.Group | null)[]>([]);
+  const bikeRefs = useRef<(THREE.Group | null)[]>([]);
   const birdRefs = useRef<(THREE.Group | null)[]>([]);
   const busRef = useRef<THREE.Group>(null);
   const bollardBodyRef = useRef<THREE.InstancedMesh>(null);
@@ -133,6 +148,27 @@ export const OutdoorLivingWorld: React.FC<OutdoorLivingWorldProps> = React.memo(
     if (heliMainRotorRef.current) heliMainRotorRef.current.rotation.y += dt * 26;
     if (heliTailRotorRef.current) heliTailRotorRef.current.rotation.x += dt * 32;
 
+    // 3B. Sleek Executive Private Jet sweeping gracefully across the high skyline with realistic banking
+    if (jetRef.current) {
+      const ja = -t * 0.14 + 0.8;
+      const jx = Math.cos(ja) * 86;
+      const jz = Math.sin(ja) * 68;
+      const jy = 34.5 + Math.sin(t * 0.35) * 1.8;
+      jetRef.current.position.set(jx, jy, jz);
+      jetRef.current.rotation.y = -ja;
+      jetRef.current.rotation.z = -0.22; // sleek aerodynamic bank into turn
+    }
+
+    // 3C. Sleek Boulevard Motorbikes cruising past Grand Plaza
+    BOULEVARD_BIKES.forEach((bk, idx) => {
+      const grp = bikeRefs.current[idx];
+      if (!grp) return;
+      const span = 180;
+      const raw = ((t * bk.speed * bk.dir + bk.offset + 90) % span + span) % span - 90;
+      grp.position.set(raw, -0.5, bk.z);
+      grp.rotation.y = bk.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    });
+
     // 4. Hot Air Balloon drifting gently over East skyline (exact hero framing!)
     if (balloonRef.current) {
       balloonRef.current.position.y = 26.5 + Math.sin(t * 0.45) * 1.4;
@@ -179,18 +215,20 @@ export const OutdoorLivingWorld: React.FC<OutdoorLivingWorldProps> = React.memo(
       busRef.current.rotation.y = Math.PI / 2;
     }
 
-    // 8. Flock of 10 Animated Flying Birds
+    // 8. Flock of 10 Sculpted Soaring Birds (articulated shoulder wing flaps + gentle glide bank)
     for (let i = 0; i < BIRD_COUNT; i++) {
       const b = birdRefs.current[i];
       if (!b) continue;
-      const angle = t * 0.36 + i * 0.62;
-      const radius = 26 + (i % 3) * 8;
+      const angle = t * 0.34 + i * 0.62;
+      const radius = 26 + (i % 3) * 9;
       const bx = Math.cos(angle) * radius;
       const bz = Math.sin(angle) * (radius * 0.72);
-      const by = 22 + (i % 4) * 2.2 + Math.sin(t * 2.2 + i) * 0.7;
+      const wingPhase = t * 8.5 + i * 1.4;
+      const wingFlap = Math.sin(wingPhase) * 0.52;
+      const by = 22.5 + (i % 4) * 2.2 + Math.sin(t * 2.0 + i) * 0.75 - wingFlap * 0.12;
       b.position.set(bx, by, bz);
       b.rotation.y = -angle;
-      const wingFlap = Math.sin(t * 11 + i * 1.4) * 0.55;
+      b.rotation.z = 0.14; // graceful banking curve
       if (b.children[1]) b.children[1].rotation.z = wingFlap;
       if (b.children[2]) b.children[2].rotation.z = -wingFlap;
     }
@@ -306,47 +344,13 @@ export const OutdoorLivingWorld: React.FC<OutdoorLivingWorldProps> = React.memo(
         </group>
       </group>
 
-      {/* ================= 3. EXECUTIVE HELICOPTER (ORBITING ABOVE FLOOR 4) ================= */}
+      {/* ================= 3. LUXURY EXECUTIVE HELICOPTER + PRIVATE JET AIRPLANE ================= */}
       <group ref={heliRef} position={[-17, 22, 0]}>
-        {/* Fuselage */}
-        <mesh>
-          <boxGeometry args={[1.7, 1.25, 3.4]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.65} roughness={0.25} />
-        </mesh>
-        {/* Gold Accent Stripe */}
-        <mesh position={[0, -0.1, 0]}>
-          <boxGeometry args={[1.74, 0.22, 3.2]} />
-          <meshBasicMaterial color="#f59e0b" toneMapped={false} />
-        </mesh>
-        {/* Cockpit Windshield */}
-        <mesh position={[0, 0.12, 1.45]}>
-          <boxGeometry args={[1.45, 0.65, 0.85]} />
-          <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={0.6} roughness={0.1} />
-        </mesh>
-        {/* Tail Boom */}
-        <mesh position={[0, 0.15, -3.1]}>
-          <boxGeometry args={[0.35, 0.35, 3.2]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.6} />
-        </mesh>
-        {/* Landing Skids */}
-        <mesh position={[-0.75, -0.82, 0]}>
-          <boxGeometry args={[0.12, 0.12, 3.0]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.8} />
-        </mesh>
-        <mesh position={[0.75, -0.82, 0]}>
-          <boxGeometry args={[0.12, 0.12, 3.0]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.8} />
-        </mesh>
-        {/* Main Spinning Rotor */}
-        <mesh ref={heliMainRotorRef} position={[0, 0.95, 0]}>
-          <boxGeometry args={[6.4, 0.06, 0.24]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.7} />
-        </mesh>
-        {/* Tail Spinning Rotor */}
-        <mesh ref={heliTailRotorRef} position={[0.25, 0.25, -4.6]}>
-          <boxGeometry args={[0.06, 1.2, 0.16]} />
-          <meshStandardMaterial color="#fbbf24" />
-        </mesh>
+        <LuxuryHelicopterModel mainRotorRef={heliMainRotorRef} tailRotorRef={heliTailRotorRef} />
+      </group>
+
+      <group ref={jetRef} position={[60, 35, -35]}>
+        <ExecutiveJetModel />
       </group>
 
       {/* ================= 4. WARM STRIPED HOT AIR BALLOON IN EAST SKYLINE ================= */}
@@ -446,7 +450,7 @@ export const OutdoorLivingWorld: React.FC<OutdoorLivingWorldProps> = React.memo(
         ))}
       </group>
 
-      {/* ================= 6. MULTI-COLOR 2-WAY CITY TRAFFIC CARS ================= */}
+      {/* ================= 6. SLEEK AERODYNAMIC 4-WAY CITY TRAFFIC CARS ================= */}
       {ROAD_CARS.map((car, idx) => (
         <group
           key={`road-car-${idx}`}
@@ -455,49 +459,42 @@ export const OutdoorLivingWorld: React.FC<OutdoorLivingWorldProps> = React.memo(
           }}
           position={[car.offset, -0.5, car.z]}
         >
-          {/* Body */}
-          <mesh position={[0, 0.55, 0]}>
-            <boxGeometry args={[1.95, 0.72, car.kind === 'van' ? 4.4 : 3.8]} />
-            <meshStandardMaterial color={car.color} roughness={0.28} metalness={0.45} />
+          <SleekCarModel
+            color={car.color}
+            variant={car.kind === 'van' ? 'van' : idx % 3 === 0 ? 'suv' : 'sedan'}
+            isNightOrSunset={isNightOrSunset}
+            isNight={isNight}
+          />
+        </group>
+      ))}
+
+      {/* ================= 6B. SLEEK CRUISING MOTORBIKES ON SOUTH BOULEVARD ================= */}
+      {BOULEVARD_BIKES.map((bk, idx) => (
+        <group
+          key={`blvd-bike-${idx}`}
+          ref={(el) => {
+            bikeRefs.current[idx] = el;
+          }}
+          position={[bk.offset, -0.5, bk.z]}
+        >
+          <SleekMotorbikeModel bodyColor={bk.body} boxColor={bk.box} showDeliveryBox={idx !== 1} />
+          {/* Stylish Rider with Sport Helmet & Visor */}
+          <mesh position={[0, 1.12, -0.05]} rotation={[0.14, 0, 0]}>
+            <capsuleGeometry args={[0.155, 0.24, 6, 8]} />
+            <meshStandardMaterial color={bk.shirt} roughness={0.5} />
           </mesh>
-          {/* Cabin */}
-          <mesh position={[0, 1.1, car.kind === 'van' ? 0.1 : -0.25]}>
-            <boxGeometry args={[1.7, 0.58, car.kind === 'van' ? 3.4 : 2.0]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.18} metalness={0.5} />
+          <mesh position={[0, 1.48, 0.02]}>
+            <sphereGeometry args={[0.165, 10, 8]} />
+            <meshStandardMaterial color={bk.helmet} metalness={0.4} roughness={0.22} />
           </mesh>
-          {/* Headlights */}
-          <mesh position={[-0.62, 0.55, car.kind === 'van' ? 2.22 : 1.92]}>
-            <boxGeometry args={[0.35, 0.18, 0.08]} />
-            <meshBasicMaterial color="#fef08a" toneMapped={false} />
-          </mesh>
-          <mesh position={[0.62, 0.55, car.kind === 'van' ? 2.22 : 1.92]}>
-            <boxGeometry args={[0.35, 0.18, 0.08]} />
-            <meshBasicMaterial color="#fef08a" toneMapped={false} />
-          </mesh>
-          {/* L4: Soft Headlight Ground Beam Cone at Sunset/Night (zero PointLight cost!) */}
-          {isNightOrSunset && (
-            <mesh
-              position={[0, 0.06, car.kind === 'van' ? 4.3 : 4.0]}
-              rotation={[-Math.PI / 2, 0, 0]}
-            >
-              <planeGeometry args={[2.1, 4.2]} />
-              <meshBasicMaterial
-                color="#fef08a"
-                transparent
-                opacity={isNight ? 0.24 : 0.12}
-                depthWrite={false}
-              />
-            </mesh>
-          )}
-          {/* Taillights */}
-          <mesh position={[0, 0.55, car.kind === 'van' ? -2.22 : -1.92]}>
-            <boxGeometry args={[1.55, 0.16, 0.08]} />
-            <meshBasicMaterial color="#ef4444" toneMapped={false} />
+          <mesh position={[0, 1.48, 0.15]}>
+            <boxGeometry args={[0.22, 0.075, 0.07]} />
+            <meshStandardMaterial color="#0ea5e9" metalness={0.8} roughness={0.12} />
           </mesh>
         </group>
       ))}
 
-      {/* ================= 8. FLOCK OF 10 ANIMATED FLYING BIRDS ================= */}
+      {/* ================= 8. FLOCK OF 10 SCULPTED SOARING BIRDS ================= */}
       {Array.from({ length: BIRD_COUNT }).map((_, i) => (
         <group
           key={`bird-${i}`}
@@ -506,21 +503,7 @@ export const OutdoorLivingWorld: React.FC<OutdoorLivingWorldProps> = React.memo(
           }}
           position={[20, 24, 0]}
         >
-          {/* Body */}
-          <mesh>
-            <boxGeometry args={[0.18, 0.14, 0.52]} />
-            <meshBasicMaterial color={i % 2 === 0 ? '#f8fafc' : '#e2e8f0'} />
-          </mesh>
-          {/* Left Wing */}
-          <mesh position={[-0.35, 0.02, 0]}>
-            <boxGeometry args={[0.62, 0.04, 0.24]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
-          {/* Right Wing */}
-          <mesh position={[0.35, 0.02, 0]}>
-            <boxGeometry args={[0.62, 0.04, 0.24]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
+          <SculptedBirdModel variant={i} />
         </group>
       ))}
 

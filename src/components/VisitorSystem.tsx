@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useOfficeStore, VisitorEntity } from '../store/officeStore';
+import { SleekCarModel, SleekMotorbikeModel } from './SleekVehiclesKit';
 
 // Shared real-time visitor positions for 2D Minimap & Auto-Sliding Glass Doors (zero React re-renders per frame!)
 export const liveVisitorPositions = new Map<
@@ -578,78 +579,17 @@ const AmbientLobbyTrafficActor: React.FC<{
 
   return (
     <group>
-      {/* Animated Delivery Motorbike (for Shipper) OR Sleek VIP Sedan Car (for Customer) */}
+      {/* Animated Sleek Delivery Motorbike (for Shipper) OR Luxury Executive Sedan (for Customer) */}
       <group ref={vehicleRef} position={[parkX, -0.5, parkZ]}>
         {isShipper ? (
-          /* Realistic Stylized Delivery Motorbike / Scooter */
-          <group>
-            {/* Wheels */}
-            <mesh position={[0, 0.28, 0.62]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.26, 0.26, 0.16, 12]} />
-              <meshStandardMaterial color="#0f172a" roughness={0.8} />
-            </mesh>
-            <mesh position={[0, 0.28, -0.62]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.26, 0.26, 0.16, 12]} />
-              <meshStandardMaterial color="#0f172a" roughness={0.8} />
-            </mesh>
-            {/* Scooter Chassis & Front Shield */}
-            <mesh position={[0, 0.44, 0]}>
-              <boxGeometry args={[0.52, 0.36, 1.65]} />
-              <meshStandardMaterial color={vehicleColor} roughness={0.32} metalness={0.35} />
-            </mesh>
-            <mesh position={[0, 0.78, 0.58]} rotation={[-0.2, 0, 0]}>
-              <boxGeometry args={[0.48, 0.55, 0.22]} />
-              <meshStandardMaterial color={vehicleColor} roughness={0.32} />
-            </mesh>
-            {/* Handlebars & Glowing Headlight */}
-            <mesh position={[0, 1.04, 0.52]}>
-              <boxGeometry args={[0.68, 0.06, 0.08]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.7} />
-            </mesh>
-            <mesh position={[0, 0.9, 0.74]}>
-              <boxGeometry args={[0.24, 0.14, 0.08]} />
-              <meshBasicMaterial color="#fef08a" toneMapped={false} />
-            </mesh>
-            {/* Rear Branded Delivery Cargo Box (brightens when loaded with parcel!) */}
-            <mesh position={[0, 0.88, -0.58]}>
-              <boxGeometry args={[0.56, 0.48, 0.56]} />
-              <meshStandardMaterial color={outbound ? '#d97706' : vehicleColor} roughness={0.45} />
-            </mesh>
-          </group>
+          <SleekMotorbikeModel
+            bodyColor={vehicleColor}
+            boxColor={vehicleColor}
+            showDeliveryBox={true}
+            boxLoaded={outbound}
+          />
         ) : (
-          /* Sleek VIP Customer Sedan / Executive Car */
-          <group>
-            {/* Lower Body */}
-            <mesh position={[0, 0.52, 0]}>
-              <boxGeometry args={[1.92, 0.66, 4.1]} />
-              <meshStandardMaterial color={vehicleColor} roughness={0.28} metalness={0.48} />
-            </mesh>
-            {/* Tinted Glass Cabin */}
-            <mesh position={[0, 1.02, -0.18]}>
-              <boxGeometry args={[1.64, 0.48, 2.05]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.15} metalness={0.6} />
-            </mesh>
-            {/* Headlights & Taillights */}
-            <mesh position={[-0.64, 0.54, 2.07]}>
-              <boxGeometry args={[0.38, 0.16, 0.06]} />
-              <meshBasicMaterial color="#fef9c3" toneMapped={false} />
-            </mesh>
-            <mesh position={[0.64, 0.54, 2.07]}>
-              <boxGeometry args={[0.38, 0.16, 0.06]} />
-              <meshBasicMaterial color="#fef9c3" toneMapped={false} />
-            </mesh>
-            <mesh position={[0, 0.54, -2.07]}>
-              <boxGeometry args={[1.55, 0.14, 0.06]} />
-              <meshBasicMaterial color="#ef4444" toneMapped={false} />
-            </mesh>
-            {/* 4 Wheels */}
-            {[[-0.94, 1.28], [0.94, 1.28], [-0.94, -1.28], [0.94, -1.28]].map(([wx, wz], wi) => (
-              <mesh key={`cw-${wi}`} position={[wx, 0.3, wz]} rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[0.3, 0.3, 0.22, 12]} />
-                <meshStandardMaterial color="#0f172a" roughness={0.8} />
-              </mesh>
-            ))}
-          </group>
+          <SleekCarModel color={vehicleColor} variant="sedan" />
         )}
       </group>
 

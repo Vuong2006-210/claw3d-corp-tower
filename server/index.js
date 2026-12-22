@@ -469,6 +469,26 @@ app.post('/api/zalo-bot/send-now', async (req, res) => {
   }
 });
 
+app.post('/api/zalo-bot/send-custom', async (req, res) => {
+  try {
+    const text = String(req.body?.text || req.body?.body || '').trim();
+    const title = String(req.body?.title || '🧠 BÁO CÁO TỪ AI BRAIN CLAW3D').trim();
+    if (!text) return res.status(400).json({ ok: false, error: 'Thiếu nội dung tin nhắn' });
+    const result = await zaloDailyBot.pushSmartAlert({
+      category: 'brief',
+      title,
+      body: text.slice(0, 1400),
+      severity: 'INFO',
+      bypassCooldown: true,
+      bypassQuietHours: true,
+    });
+    if (!result.success) return res.status(400).json({ ok: false, ...result });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Lỗi gửi tin nhắn tùy chỉnh qua Bot Zalo' });
+  }
+});
+
 // Optional Webhook endpoint if user registers a public HTTPS URL in Zalo Bot Creator
 app.post('/api/zalo-bot/webhook', async (req, res) => {
   const secret = req.headers['x-bot-api-secret-token'];

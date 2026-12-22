@@ -19,6 +19,7 @@ import {
   SkyTelescope,
   SofaSet,
 } from './TowerFurnitureKit';
+import { LuxuryHelicopterModel } from './SleekVehiclesKit';
 
 interface MultiFloorTowerProps {
   lightingMode: LightingMode;
@@ -297,6 +298,10 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
     const roofBeaconRef = useRef<THREE.MeshBasicMaterial>(null);
     const skyBeam1Ref = useRef<THREE.Mesh>(null);
     const skyBeam2Ref = useRef<THREE.Mesh>(null);
+    const parkedHeliMainRotorRef = useRef<THREE.Group>(null);
+    const parkedHeliTailRotorRef = useRef<THREE.Group>(null);
+    const rooftopGlobeRef = useRef<THREE.Group>(null);
+    const rooftopOrbitRef = useRef<THREE.Mesh>(null);
     const heatmapPulseRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
     const explodeProgressRef = useRef(0);
 
@@ -570,6 +575,19 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
       if (skyBeam2Ref.current) {
         skyBeam2Ref.current.rotation.z = -Math.sin(t * 0.48 + 1.1) * 0.35;
         skyBeam2Ref.current.rotation.x = Math.sin(t * 0.38) * 0.22;
+      }
+      if (parkedHeliMainRotorRef.current) {
+        parkedHeliMainRotorRef.current.rotation.y += dt * 3.8;
+      }
+      if (parkedHeliTailRotorRef.current) {
+        parkedHeliTailRotorRef.current.rotation.x += dt * 9.5;
+      }
+      if (rooftopGlobeRef.current) {
+        rooftopGlobeRef.current.rotation.y = t * 0.55;
+        rooftopGlobeRef.current.position.y = 2.05 + Math.sin(t * 1.5) * 0.1;
+      }
+      if (rooftopOrbitRef.current) {
+        rooftopOrbitRef.current.rotation.z = t * 0.9;
       }
 
       // 5. Heatmap red alert pulse
@@ -2327,34 +2345,89 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
           );
         })}
 
-        {/* ================= ROOFTOP DECK (Y = 17.6): ARCHITECTURAL PARAPET, ROOF EMBLEM, WHITE HELIPAD & SKY TERRACE ================= */}
+        {/* ================= ROOFTOP SKY-DECK (Y = 17.6): ULTRA-LUXURY HELIPAD, INFINITY POOL CABANA, OBSERVATORY DOME & SKY BAR ================= */}
         {activeFloor === 0 && (
           <group ref={rooftopGroupRef} position={[0, FLOOR_HEIGHT * 4, 0]}>
             {/* Clean Matte Architectural Concrete Roof Slab */}
             <mesh position={[0, -0.04, 0]} receiveShadow>
               <boxGeometry args={[64.6, 0.34, 40.5]} />
-              <meshStandardMaterial color="#3c434d" roughness={0.82} metalness={0.14} />
+              <meshStandardMaterial color="#37404c" roughness={0.78} metalness={0.16} />
             </mesh>
-            {/* Dark Charcoal Steel Roof Parapet Perimeter Wall */}
+            {/* Dark Charcoal Steel Roof Parapet Perimeter Wall + Frameless Glass Sky-Guardrail + Glowing Cyan/Gold Crown Trim */}
             <mesh position={[0, 0.42, 20.12]}>
               <boxGeometry args={[64.8, 0.68, 0.32]} />
-              <meshStandardMaterial color="#1d232b" metalness={0.62} roughness={0.34} />
+              <meshStandardMaterial color="#181f29" metalness={0.65} roughness={0.32} />
             </mesh>
             <mesh position={[0, 0.42, -20.12]}>
               <boxGeometry args={[64.8, 0.68, 0.32]} />
-              <meshStandardMaterial color="#1d232b" metalness={0.62} roughness={0.34} />
+              <meshStandardMaterial color="#181f29" metalness={0.65} roughness={0.32} />
             </mesh>
             <mesh position={[-32.18, 0.42, 0]}>
               <boxGeometry args={[0.32, 0.68, 40.5]} />
-              <meshStandardMaterial color="#1d232b" metalness={0.62} roughness={0.34} />
+              <meshStandardMaterial color="#181f29" metalness={0.65} roughness={0.32} />
             </mesh>
             <mesh position={[32.18, 0.42, 0]}>
               <boxGeometry args={[0.32, 0.68, 40.5]} />
-              <meshStandardMaterial color="#1d232b" metalness={0.62} roughness={0.34} />
+              <meshStandardMaterial color="#181f29" metalness={0.65} roughness={0.32} />
+            </mesh>
+            {/* Sleek Panoramic Glass Sky-Guardrail above Parapet */}
+            <mesh position={[0, 1.12, 20.12]}>
+              <boxGeometry args={[64.4, 0.72, 0.08]} />
+              <meshStandardMaterial color="#bae6fd" transparent opacity={0.22} depthWrite={false} roughness={0.1} />
+            </mesh>
+            <mesh position={[0, 1.12, -20.12]}>
+              <boxGeometry args={[64.4, 0.72, 0.08]} />
+              <meshStandardMaterial color="#bae6fd" transparent opacity={0.22} depthWrite={false} roughness={0.1} />
+            </mesh>
+            <mesh position={[-32.18, 1.12, 0]}>
+              <boxGeometry args={[0.08, 0.72, 40.1]} />
+              <meshStandardMaterial color="#bae6fd" transparent opacity={0.22} depthWrite={false} roughness={0.1} />
+            </mesh>
+            <mesh position={[32.18, 1.12, 0]}>
+              <boxGeometry args={[0.08, 0.72, 40.1]} />
+              <meshStandardMaterial color="#bae6fd" transparent opacity={0.22} depthWrite={false} roughness={0.1} />
+            </mesh>
+            {/* Glowing Cyan/Gold Perimeter Architectural Crown LED Strips */}
+            <mesh position={[0, 0.78, 20.24]}>
+              <boxGeometry args={[64.6, 0.07, 0.08]} />
+              <meshBasicMaterial color="#38bdf8" toneMapped={false} />
+            </mesh>
+            <mesh position={[0, 0.78, -20.24]}>
+              <boxGeometry args={[64.6, 0.07, 0.08]} />
+              <meshBasicMaterial color="#38bdf8" toneMapped={false} />
+            </mesh>
+            <mesh position={[-32.28, 0.78, 0]}>
+              <boxGeometry args={[0.08, 0.07, 40.3]} />
+              <meshBasicMaterial color="#fbbf24" toneMapped={false} />
+            </mesh>
+            <mesh position={[32.28, 0.78, 0]}>
+              <boxGeometry args={[0.08, 0.07, 40.3]} />
+              <meshBasicMaterial color="#fbbf24" toneMapped={false} />
             </mesh>
 
+            {/* Illuminated Granite Sky-Deck Cross Walkways connecting Penthouse, Observatory, Pool, Helipad & Sky Bar */}
+            <group position={[0, 0.15, 0]}>
+              <mesh position={[0, 0, -5.8]}>
+                <boxGeometry args={[3.4, 0.06, 9.2]} />
+                <meshStandardMaterial map={textures.sidewalkTile} roughness={0.58} />
+              </mesh>
+              <mesh position={[0, 0, 2.5]}>
+                <boxGeometry args={[38, 0.05, 2.6]} />
+                <meshStandardMaterial map={textures.sidewalkTile} roughness={0.6} />
+              </mesh>
+              {/* Warm Gold LED Walkway Trim Borders */}
+              <mesh position={[0, 0.035, 1.22]}>
+                <boxGeometry args={[37.8, 0.025, 0.08]} />
+                <meshBasicMaterial color="#fbbf24" toneMapped={false} />
+              </mesh>
+              <mesh position={[0, 0.035, 3.78]}>
+                <boxGeometry args={[37.8, 0.025, 0.08]} />
+                <meshBasicMaterial color="#fbbf24" toneMapped={false} />
+              </mesh>
+            </group>
+
             {/* Flush Minimalist Architectural Fascia Sign "CLAW3D CORP" integrated into Roof Parapet */}
-            <group position={[0, 0.22, 20.3]}>
+            <group position={[0, 0.22, 20.32]}>
               <mesh position={[0, 0, -0.05]}>
                 <boxGeometry args={[14.2, 1.55, 0.14]} />
                 <meshStandardMaterial color="#1b2027" metalness={0.65} roughness={0.3} />
@@ -2367,69 +2440,177 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
 
             {/* Central Glass Elevator Penthouse Arrival Pavilion (X=0, Z=0 — connects Dual Elevators directly to Rooftop!) */}
             <group position={[0, 0.14, 0]}>
-              <mesh position={[0, 1.48, 0]}>
-                <boxGeometry args={[5.4, 2.95, 3.8]} />
+              <mesh position={[0, 1.55, 0]}>
+                <boxGeometry args={[5.6, 3.05, 4.0]} />
                 <meshStandardMaterial color="#bae6fd" transparent opacity={0.28} depthWrite={false} roughness={0.12} />
               </mesh>
-              <mesh position={[0, 3.0, 0]}>
-                <boxGeometry args={[5.8, 0.22, 4.2]} />
-                <meshStandardMaterial color="#1d232b" metalness={0.7} roughness={0.26} />
+              <mesh position={[0, 3.12, 0]}>
+                <boxGeometry args={[6.2, 0.24, 4.6]} />
+                <meshStandardMaterial color="#151b24" metalness={0.75} roughness={0.22} />
               </mesh>
-              {[[-2.65, -1.85], [2.65, -1.85], [-2.65, 1.85], [2.65, 1.85]].map(([px, pz], pi) => (
-                <mesh key={`pent-p-${pi}`} position={[px, 1.48, pz]}>
-                  <boxGeometry args={[0.18, 2.96, 0.18]} />
-                  <meshStandardMaterial color="#1d232b" metalness={0.75} />
+              {/* Glowing Cyan Skylight Crown Trim on Penthouse Roof */}
+              <mesh position={[0, 3.25, 2.28]}>
+                <boxGeometry args={[6.1, 0.07, 0.07]} />
+                <meshBasicMaterial color="#38bdf8" toneMapped={false} />
+              </mesh>
+              <mesh position={[0, 3.25, -2.28]}>
+                <boxGeometry args={[6.1, 0.07, 0.07]} />
+                <meshBasicMaterial color="#38bdf8" toneMapped={false} />
+              </mesh>
+              {[[-2.75, -1.95], [2.75, -1.95], [-2.75, 1.95], [2.75, 1.95]].map(([px, pz], pi) => (
+                <mesh key={`pent-p-${pi}`} position={[px, 1.55, pz]}>
+                  <boxGeometry args={[0.18, 3.1, 0.18]} />
+                  <meshStandardMaterial color="#1d232b" metalness={0.78} />
                 </mesh>
+              ))}
+              {/* Twin Sculpted Designer Planter Trees flanking Penthouse Exit */}
+              {[-3.4, 3.4].map((tx, ti) => (
+                <group key={`pent-tree-${ti}`} position={[tx, 0, 2.4]}>
+                  <mesh position={[0, 0.36, 0]}>
+                    <cylinderGeometry args={[0.42, 0.34, 0.72, 12]} />
+                    <meshStandardMaterial color="#f8fafc" roughness={0.35} />
+                  </mesh>
+                  <mesh position={[0, 1.05, 0]}>
+                    <cylinderGeometry args={[0.08, 0.1, 0.8, 8]} />
+                    <meshStandardMaterial color="#78350f" roughness={0.8} />
+                  </mesh>
+                  <mesh position={[0, 1.65, 0]}>
+                    <sphereGeometry args={[0.68, 12, 10]} />
+                    <meshStandardMaterial color="#22c55e" roughness={0.75} />
+                  </mesh>
+                </group>
               ))}
               {/* Rooftop Elevator Exit Canopy Walkway */}
               <mesh position={[0, 0.04, 4.4]}>
                 <boxGeometry args={[5.2, 0.08, 5.2]} />
-                <meshStandardMaterial map={textures.sidewalkTile} roughness={0.65} />
+                <meshStandardMaterial map={textures.sidewalkTile} roughness={0.62} />
               </mesh>
             </group>
 
+            {/* NEW HERO CENTERPIECE: NORTH-CENTER GLASS SKY OBSERVATORY & ROTATING HOLOGRAM GLOBE (X=0, Z=-12.2) */}
+            <group position={[0, 0.14, -12.2]}>
+              {/* Stepped White Marble & Obsidian Circular Plinth */}
+              <mesh position={[0, 0.16, 0]}>
+                <cylinderGeometry args={[5.4, 5.7, 0.32, 32]} />
+                <meshStandardMaterial map={textures.marbleFloor} roughness={0.24} metalness={0.18} />
+              </mesh>
+              <mesh position={[0, 0.35, 0]}>
+                <cylinderGeometry args={[4.4, 4.6, 0.14, 28]} />
+                <meshStandardMaterial color="#0f172a" roughness={0.3} metalness={0.45} />
+              </mesh>
+              {/* Glowing Cyan Plinth Perimeter Halo */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.34, 0]}>
+                <ringGeometry args={[5.12, 5.38, 36]} />
+                <meshBasicMaterial color="#38bdf8" toneMapped={false} />
+              </mesh>
+              {/* 4 Curved Glass/Chrome Geodesic Arch Ribs & Crown Halo */}
+              {[0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2].map((ang, ai) => (
+                <group key={`obs-arch-${ai}`} rotation={[0, ang, 0]}>
+                  <mesh position={[4.1, 1.9, 0]} rotation={[0, 0, 0.24]}>
+                    <boxGeometry args={[0.16, 3.6, 0.16]} />
+                    <meshStandardMaterial color="#e2e8f0" metalness={0.85} roughness={0.18} />
+                  </mesh>
+                  <mesh position={[2.2, 3.9, 0]} rotation={[0, 0, 1.05]}>
+                    <boxGeometry args={[0.14, 3.2, 0.14]} />
+                    <meshStandardMaterial color="#e2e8f0" metalness={0.85} roughness={0.18} />
+                  </mesh>
+                </group>
+              ))}
+              {/* Overhead Illuminated Observatory Crown Ring */}
+              <mesh position={[0, 4.65, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[1.65, 0.08, 10, 32]} />
+                <meshBasicMaterial color="#fbbf24" toneMapped={false} />
+              </mesh>
+              {/* Central Hologram Pedestal + Rotating Golden/Cyan Corporate Globe */}
+              <mesh position={[0, 0.72, 0]}>
+                <cylinderGeometry args={[0.85, 1.05, 0.65, 18]} />
+                <meshStandardMaterial color="#1e293b" metalness={0.7} roughness={0.24} />
+              </mesh>
+              <group ref={rooftopGlobeRef} position={[0, 2.05, 0]}>
+                <mesh>
+                  <sphereGeometry args={[1.05, 18, 14]} />
+                  <meshStandardMaterial
+                    color="#0284c7"
+                    emissive="#0ea5e9"
+                    emissiveIntensity={0.65}
+                    roughness={0.18}
+                    metalness={0.55}
+                    wireframe
+                  />
+                </mesh>
+                <mesh>
+                  <sphereGeometry args={[0.72, 16, 12]} />
+                  <meshBasicMaterial color="#38bdf8" transparent opacity={0.45} toneMapped={false} />
+                </mesh>
+                <mesh ref={rooftopOrbitRef} rotation={[Math.PI / 3, 0.4, 0]}>
+                  <torusGeometry args={[1.48, 0.045, 8, 36]} />
+                  <meshBasicMaterial color="#fbbf24" toneMapped={false} />
+                </mesh>
+                <mesh rotation={[-Math.PI / 3, -0.5, 0]}>
+                  <torusGeometry args={[1.32, 0.035, 8, 32]} />
+                  <meshBasicMaterial color="#34d399" toneMapped={false} />
+                </mesh>
+              </group>
+              {/* 2 Curved White Marble Sky-Gazing Benches */}
+              {[-3.2, 3.2].map((bx, bi) => (
+                <mesh key={`obs-bench-${bi}`} position={[bx, 0.56, 2.4]} rotation={[0, bi === 0 ? 0.55 : -0.55, 0]}>
+                  <boxGeometry args={[2.2, 0.36, 0.68]} />
+                  <meshStandardMaterial color="#f1f5f9" roughness={0.35} />
+                </mesh>
+              ))}
+            </group>
+
             {/* Crisp White Geometric Corporate Emblem painted cleanly in front of Elevator Penthouse */}
-            <group position={[0, 0.16, 10.6]} rotation={[-Math.PI / 2, 0, 0]}>
+            <group position={[0, 0.16, 11.4]} rotation={[-Math.PI / 2, 0, 0]}>
               <mesh position={[0, 0.55, 0]}>
                 <boxGeometry args={[3.4, 0.48, 0.02]} />
                 <meshBasicMaterial color="#e2e8f0" />
               </mesh>
               <mesh position={[0.45, 0, 0]}>
                 <boxGeometry args={[3.4, 0.48, 0.02]} />
-                <meshBasicMaterial color="#e2e8f0" />
+                <meshBasicMaterial color="#38bdf8" toneMapped={false} />
               </mesh>
               <mesh position={[-0.45, -0.55, 0]}>
                 <boxGeometry args={[3.4, 0.48, 0.02]} />
-                <meshBasicMaterial color="#e2e8f0" />
+                <meshBasicMaterial color="#fbbf24" toneMapped={false} />
               </mesh>
             </group>
 
-            {/* Realistic Architectural Rooftop Helipad + Animated Aviation Windsock (North-West Roof) */}
-            <group position={[-17.5, 0.14, -4.5]}>
+            {/* UPGRADED LUXURY HELIPAD + PARKED EXECUTIVE HELICOPTER + AVIATION WINDSOCK (North-West Roof) */}
+            <group position={[-17.5, 0.14, -4.8]}>
               <mesh rotation={[-Math.PI / 2, 0, 0]}>
-                <circleGeometry args={[7.4, 36]} />
-                <meshStandardMaterial color="#2f353e" roughness={0.78} />
+                <circleGeometry args={[7.6, 36]} />
+                <meshStandardMaterial color="#262d37" roughness={0.74} />
               </mesh>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-                <ringGeometry args={[6.95, 7.2, 36]} />
-                <meshBasicMaterial color="#e2e8f0" />
+              {/* Glowing Cyan Outer Aviation Ring */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]}>
+                <ringGeometry args={[7.25, 7.55, 36]} />
+                <meshBasicMaterial color="#38bdf8" toneMapped={false} />
               </mesh>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-                <ringGeometry args={[5.4, 5.65, 36]} />
-                <meshBasicMaterial color="#e2e8f0" />
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0]}>
+                <ringGeometry args={[5.6, 5.9, 36]} />
+                <meshBasicMaterial color="#f8fafc" />
               </mesh>
+              {/* Crisp Gold-White Landing "H" */}
               <mesh position={[-1.4, 0.025, 0]}>
                 <boxGeometry args={[0.55, 0.02, 4.4]} />
-                <meshBasicMaterial color="#f8fafc" />
+                <meshBasicMaterial color="#fbbf24" toneMapped={false} />
               </mesh>
               <mesh position={[1.4, 0.025, 0]}>
                 <boxGeometry args={[0.55, 0.02, 4.4]} />
-                <meshBasicMaterial color="#f8fafc" />
+                <meshBasicMaterial color="#fbbf24" toneMapped={false} />
               </mesh>
               <mesh position={[0, 0.025, 0]}>
                 <boxGeometry args={[2.9, 0.02, 0.55]} />
-                <meshBasicMaterial color="#f8fafc" />
+                <meshBasicMaterial color="#fbbf24" toneMapped={false} />
               </mesh>
+              {/* PARKED EXECUTIVE CLAW3D HELICOPTER WITH SMOOTH IDLE ROTOR! */}
+              <group position={[0, 0.96, 0]} rotation={[0, 0.65, 0]} scale={0.82}>
+                <LuxuryHelicopterModel
+                  mainRotorRef={parkedHeliMainRotorRef}
+                  tailRotorRef={parkedHeliTailRotorRef}
+                />
+              </group>
               {/* Aviation Windsock Mast (Animated Swaying Orange/White Cone) */}
               <group position={[-8.8, 0, -6.2]}>
                 <mesh position={[0, 1.9, 0]}>
@@ -2447,47 +2628,91 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
                   </mesh>
                 </group>
               </group>
-              {isNightOrSunset &&
-                Array.from({ length: 12 }).map((_, li) => {
-                  const a = (li / 12) * Math.PI * 2;
-                  return (
-                    <mesh key={`hlight-${li}`} position={[Math.cos(a) * 7.1, 0.12, Math.sin(a) * 7.1]}>
-                      <sphereGeometry args={[0.12, 8, 8]} />
-                      <meshBasicMaterial color="#fef08a" toneMapped={false} />
-                    </mesh>
-                  );
-                })}
+              {/* Always-On Helipad Perimeter Aviation Guide Beacons */}
+              {Array.from({ length: 12 }).map((_, li) => {
+                const a = (li / 12) * Math.PI * 2;
+                return (
+                  <mesh key={`hlight-${li}`} position={[Math.cos(a) * 7.4, 0.12, Math.sin(a) * 7.4]}>
+                    <sphereGeometry args={[0.13, 8, 8]} />
+                    <meshBasicMaterial color={li % 2 === 0 ? '#fef08a' : '#38bdf8'} toneMapped={false} />
+                  </mesh>
+                );
+              })}
             </group>
 
-            {/* LUXURY ROOFTOP INFINITY SKY POOL & SUN DECK (South-West Roof: X=-17.5, Z=11.6) */}
+            {/* ULTRA-LUXURY INFINITY SKY POOL, VIP CABANA PAVILION & TROPICAL PALMS (South-West Roof: X=-17.5, Z=11.6) */}
             <group position={[-17.5, 0.14, 11.6]}>
-              {/* Warm Oak Poolside Deck */}
+              {/* Warm Oak Resort Sun Deck */}
               <mesh position={[0, 0.06, 0]} receiveShadow>
-                <boxGeometry args={[17.2, 0.14, 10.2]} />
-                <meshStandardMaterial map={textures.lightOakFloor} roughness={0.64} />
+                <boxGeometry args={[18.0, 0.14, 10.6]} />
+                <meshStandardMaterial map={textures.lightOakFloor} roughness={0.6} />
               </mesh>
-              {/* Raised Infinity Pool Basin with Clear Front Glass Edge */}
-              <mesh position={[-2.2, 0.42, 0.4]}>
-                <boxGeometry args={[9.4, 0.68, 5.8]} />
-                <meshStandardMaterial color="#1e293b" roughness={0.3} metalness={0.35} />
+              {/* Raised Infinity Pool Basin with Turquoise Glowing LED Rim & Glass Edge */}
+              <mesh position={[-2.6, 0.42, 0.4]}>
+                <boxGeometry args={[9.8, 0.68, 6.0]} />
+                <meshStandardMaterial color="#1e293b" roughness={0.28} metalness={0.38} />
               </mesh>
-              <mesh position={[-2.2, 0.72, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
-                <planeGeometry args={[8.6, 5.0]} />
+              <mesh position={[-2.6, 0.72, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[9.0, 5.2]} />
                 <meshStandardMaterial
-                  color="#0ea5e9"
+                  color="#06b6d4"
                   emissive="#0284c7"
-                  emissiveIntensity={isNight ? 0.85 : 0.2}
-                  roughness={0.1}
-                  metalness={0.42}
+                  emissiveIntensity={isNight ? 0.95 : 0.35}
+                  roughness={0.08}
+                  metalness={0.45}
                 />
               </mesh>
-              <mesh position={[-2.2, 0.48, 3.32]}>
-                <boxGeometry args={[8.8, 0.56, 0.08]} />
+              {/* Glowing Underwater Turquoise Pool Rim */}
+              <mesh position={[-2.6, 0.76, 3.06]}>
+                <boxGeometry args={[9.2, 0.06, 0.08]} />
+                <meshBasicMaterial color="#67e8f9" toneMapped={false} />
+              </mesh>
+              <mesh position={[-2.6, 0.76, -2.26]}>
+                <boxGeometry args={[9.2, 0.06, 0.08]} />
+                <meshBasicMaterial color="#67e8f9" toneMapped={false} />
+              </mesh>
+              {/* Floating Luxury Pool Ring */}
+              <mesh position={[-4.2, 0.77, 0.9]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.58, 0.18, 10, 22]} />
+                <meshStandardMaterial color="#f472b6" roughness={0.3} />
+              </mesh>
+              <mesh position={[-2.6, 0.48, 3.42]}>
+                <boxGeometry args={[9.2, 0.56, 0.08]} />
                 <meshStandardMaterial color="#7dd3fc" transparent opacity={0.42} depthWrite={false} roughness={0.08} />
               </mesh>
-              {/* 4 Luxury Poolside Sun Loungers + White Parasol */}
+              {/* WHITE LUXURY VIP CABANA PAVILION (East Side of Pool) */}
+              <group position={[5.6, 0.14, -1.9]}>
+                {/* 4 Teak Wood Posts */}
+                {[[-1.9, -1.6], [1.9, -1.6], [-1.9, 1.6], [1.9, 1.6]].map(([cx, cz], ci) => (
+                  <mesh key={`cab-post-${ci}`} position={[cx, 1.35, cz]}>
+                    <boxGeometry args={[0.14, 2.7, 0.14]} />
+                    <meshStandardMaterial color="#78350f" roughness={0.55} />
+                  </mesh>
+                ))}
+                {/* Billowing White Resort Canopy Roof + Warm Gold Trim */}
+                <mesh position={[0, 2.75, 0]}>
+                  <boxGeometry args={[4.2, 0.18, 3.6]} />
+                  <meshStandardMaterial color="#f8fafc" roughness={0.45} />
+                </mesh>
+                <mesh position={[0, 2.64, 1.82]}>
+                  <boxGeometry args={[4.1, 0.06, 0.06]} />
+                  <meshBasicMaterial color="#fbbf24" toneMapped={false} />
+                </mesh>
+                {/* Plush VIP Daybed + Accent Pillows */}
+                <mesh position={[0, 0.34, 0]}>
+                  <boxGeometry args={[3.1, 0.42, 2.3]} />
+                  <meshStandardMaterial color="#f8fafc" roughness={0.55} />
+                </mesh>
+                {[-0.9, 0, 0.9].map((px, pi) => (
+                  <mesh key={`cab-pil-${pi}`} position={[px, 0.64, -0.78]}>
+                    <boxGeometry args={[0.68, 0.34, 0.32]} />
+                    <meshStandardMaterial color={pi === 1 ? '#0ea5e9' : '#f59e0b'} roughness={0.65} />
+                  </mesh>
+                ))}
+              </group>
+              {/* 3 Luxury Poolside Sun Loungers */}
               {[3.6, 5.2, 6.8].map((lx, li) => (
-                <group key={`rlounger-${li}`} position={[lx, 0.14, 0.6]}>
+                <group key={`rlounger-${li}`} position={[lx, 0.14, 2.3]}>
                   <mesh position={[0, 0.24, 0]}>
                     <boxGeometry args={[0.92, 0.18, 2.1]} />
                     <meshStandardMaterial color="#f8fafc" roughness={0.5} />
@@ -2502,13 +2727,41 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
                   </mesh>
                 </group>
               ))}
+              {/* 4 Tropical Rooftop Palm Trees in Ceramic Planters */}
+              {[[-8.2, -4.4], [-8.2, 4.4], [8.2, -4.4], [8.2, 4.4]].map(([px, pz], pi) => (
+                <group key={`pool-palm-${pi}`} position={[px, 0.14, pz]}>
+                  <mesh position={[0, 0.36, 0]}>
+                    <cylinderGeometry args={[0.45, 0.36, 0.72, 10]} />
+                    <meshStandardMaterial color="#f8fafc" roughness={0.35} />
+                  </mesh>
+                  <mesh position={[0, 1.5, 0]} rotation={[0.06, 0, pi % 2 === 0 ? 0.08 : -0.08]}>
+                    <cylinderGeometry args={[0.1, 0.16, 2.2, 8]} />
+                    <meshStandardMaterial color="#92400e" roughness={0.82} />
+                  </mesh>
+                  {[0, 1.25, 2.5, 3.75, 5.0].map((fa, fi) => (
+                    <mesh
+                      key={`frond-${fi}`}
+                      position={[Math.cos(fa) * 0.72, 2.55, Math.sin(fa) * 0.72]}
+                      rotation={[0.35, -fa, 0]}
+                    >
+                      <boxGeometry args={[1.35, 0.07, 0.42]} />
+                      <meshStandardMaterial color={fi % 2 === 0 ? '#16a34a' : '#22c55e'} roughness={0.72} />
+                    </mesh>
+                  ))}
+                </group>
+              ))}
             </group>
 
             {/* ROOFTOP AMBER FIRE-PIT LOUNGE CIRCLE (North-East Roof: X=15.5, Z=-8.8) */}
             <group position={[15.5, 0.14, -8.8]}>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
-                <circleGeometry args={[5.8, 28]} />
-                <meshStandardMaterial map={textures.sidewalkTile} roughness={0.68} />
+                <circleGeometry args={[5.9, 28]} />
+                <meshStandardMaterial map={textures.sidewalkTile} roughness={0.64} />
+              </mesh>
+              {/* Glowing Amber Lounge Perimeter Ring */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.055, 0]}>
+                <ringGeometry args={[5.62, 5.88, 32]} />
+                <meshBasicMaterial color="#fbbf24" toneMapped={false} />
               </mesh>
               {/* Circular Stone Fire Pit Bowl + Animated Flickering Amber Plasma Flames */}
               <mesh position={[0, 0.34, 0]}>
@@ -2532,11 +2785,20 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
                 <group key={`fbench-${bi}`} rotation={[0, ang, 0]}>
                   <mesh position={[0, 0.38, 3.6]}>
                     <boxGeometry args={[2.8, 0.42, 0.92]} />
-                    <meshStandardMaterial color="#d6d3d1" roughness={0.62} />
+                    <meshStandardMaterial color="#e7e5e4" roughness={0.58} />
                   </mesh>
                   <mesh position={[0, 0.68, 4.02]}>
                     <boxGeometry args={[2.8, 0.4, 0.18]} />
                     <meshStandardMaterial color="#78350f" roughness={0.65} />
+                  </mesh>
+                  {/* Warm Bollard Garden Lamp */}
+                  <mesh position={[2.2, 0.52, 4.4]}>
+                    <cylinderGeometry args={[0.1, 0.12, 0.95, 8]} />
+                    <meshStandardMaterial color="#1e293b" metalness={0.7} />
+                  </mesh>
+                  <mesh position={[2.2, 1.04, 4.4]}>
+                    <sphereGeometry args={[0.14, 8, 8]} />
+                    <meshBasicMaterial color="#fef08a" toneMapped={false} />
                   </mesh>
                 </group>
               ))}
@@ -2551,7 +2813,7 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
                 </mesh>
                 <mesh position={[0, 0.62, 0]}>
                   <boxGeometry args={[5.0, 0.48, 0.7]} />
-                  <meshStandardMaterial color="#487030" roughness={0.85} />
+                  <meshStandardMaterial color="#22c55e" roughness={0.82} />
                 </mesh>
               </group>
             ))}
@@ -2564,7 +2826,7 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
                   <meshBasicMaterial
                     color="#38bdf8"
                     transparent
-                    opacity={isNight ? 0.14 : 0.07}
+                    opacity={isNight ? 0.16 : 0.08}
                     side={THREE.DoubleSide}
                     depthWrite={false}
                     toneMapped={false}
@@ -2575,7 +2837,7 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
                   <meshBasicMaterial
                     color="#ec4899"
                     transparent
-                    opacity={isNight ? 0.14 : 0.07}
+                    opacity={isNight ? 0.16 : 0.08}
                     side={THREE.DoubleSide}
                     depthWrite={false}
                     toneMapped={false}
@@ -2584,7 +2846,7 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
               </>
             )}
 
-            {/* Rooftop Clean Solar Canopy & 5G Communications Spire (Far NE Corner — zero overlap with Fire-Pit Lounge!) */}
+            {/* Rooftop Clean Solar Canopy & 5G Communications Spire (Far NE Corner) */}
             <group position={[26.5, 0.14, -13.5]}>
               <mesh position={[0, 0.4, 0]}>
                 <boxGeometry args={[7.2, 0.8, 5.4]} />
@@ -2592,7 +2854,7 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
               </mesh>
               <mesh position={[0, 0.88, 0]} rotation={[0.15, 0, 0]}>
                 <boxGeometry args={[6.8, 0.12, 4.8]} />
-                <meshStandardMaterial color="#1e3a5f" metalness={0.75} roughness={0.18} />
+                <meshStandardMaterial color="#1e3a5f" metalness={0.78} roughness={0.16} />
               </mesh>
               <mesh position={[3.2, 4.2, -2.2]}>
                 <cylinderGeometry args={[0.12, 0.35, 8.4, 8]} />
@@ -2604,54 +2866,142 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
               </mesh>
             </group>
 
-            {/* Rooftop Executive Sky Cafe Terrace + Slatted Pergola & Illuminated Cocktail Bar (South-East Roof) */}
+            {/* ULTRA-LUXURY EXECUTIVE SKY BAR, SLATTED PERGOLA, FAIRY LIGHTS & OUTDOOR CINEMA (South-East Roof) */}
             <group position={[18, 0.16, 10.2]}>
               <mesh position={[0, 0.06, 0]} receiveShadow>
-                <boxGeometry args={[16.2, 0.14, 11.4]} />
-                <meshStandardMaterial map={textures.lightOakFloor} roughness={0.65} />
+                <boxGeometry args={[16.8, 0.14, 11.6]} />
+                <meshStandardMaterial map={textures.lightOakFloor} roughness={0.62} />
               </mesh>
               {/* Sleek Frameless Glass Balcony Guardrail */}
-              <mesh position={[0, 0.62, 5.65]}>
-                <boxGeometry args={[16.2, 1.0, 0.08]} />
-                <meshStandardMaterial color="#cbd5e1" transparent opacity={0.32} depthWrite={false} roughness={0.12} />
+              <mesh position={[0, 0.62, 5.75]}>
+                <boxGeometry args={[16.8, 1.0, 0.08]} />
+                <meshStandardMaterial color="#cbd5e1" transparent opacity={0.3} depthWrite={false} roughness={0.12} />
               </mesh>
-              <mesh position={[-8.05, 0.62, 0]}>
-                <boxGeometry args={[0.08, 1.0, 11.4]} />
-                <meshStandardMaterial color="#cbd5e1" transparent opacity={0.32} depthWrite={false} roughness={0.12} />
+              <mesh position={[-8.35, 0.62, 0]}>
+                <boxGeometry args={[0.08, 1.0, 11.6]} />
+                <meshStandardMaterial color="#cbd5e1" transparent opacity={0.3} depthWrite={false} roughness={0.12} />
               </mesh>
-              {/* Rooftop Sky Cocktail Bar Counter */}
-              <group position={[0, 0.14, -4.1]}>
-                <mesh position={[0, 0.52, 0]}>
-                  <boxGeometry args={[7.2, 1.04, 1.1]} />
-                  <meshStandardMaterial color="#1e252e" roughness={0.32} metalness={0.35} />
+
+              {/* SLATTED OAK PERGOLA CANOPY OVER SKY BAR + WARM AMBER FAIRY LIGHTS */}
+              <group position={[-0.8, 0.14, -3.5]}>
+                {[[-4.5, -1.7], [4.5, -1.7], [-4.5, 1.7], [4.5, 1.7]].map(([px, pz], pi) => (
+                  <mesh key={`perg-col-${pi}`} position={[px, 1.65, pz]}>
+                    <boxGeometry args={[0.18, 3.3, 0.18]} />
+                    <meshStandardMaterial color="#181f29" metalness={0.78} roughness={0.25} />
+                  </mesh>
+                ))}
+                {/* Perimeter Pergola Frame Beams */}
+                <mesh position={[0, 3.32, -1.7]}>
+                  <boxGeometry args={[9.4, 0.18, 0.2]} />
+                  <meshStandardMaterial color="#181f29" metalness={0.75} />
                 </mesh>
-                <mesh position={[0, 1.06, 0]}>
-                  <boxGeometry args={[7.4, 0.08, 1.24]} />
-                  <meshStandardMaterial map={textures.marbleFloor} roughness={0.18} />
+                <mesh position={[0, 3.32, 1.7]}>
+                  <boxGeometry args={[9.4, 0.18, 0.2]} />
+                  <meshStandardMaterial color="#181f29" metalness={0.75} />
                 </mesh>
-                <mesh position={[0, 0.08, 0.57]}>
-                  <boxGeometry args={[6.9, 0.06, 0.05]} />
+                {/* 9 Timber Slats Overhead */}
+                {Array.from({ length: 9 }).map((_, si) => (
+                  <mesh key={`perg-slat-${si}`} position={[-4.0 + si * 1.0, 3.4, 0]}>
+                    <boxGeometry args={[0.16, 0.1, 3.6]} />
+                    <meshStandardMaterial color="#92400e" roughness={0.58} />
+                  </mesh>
+                ))}
+                {/* Hanging Warm Amber Fairy Light Bulbs */}
+                {[-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6].map((fx, fi) => (
+                  <mesh key={`fairy-${fi}`} position={[fx, 3.12, 1.65]}>
+                    <sphereGeometry args={[0.09, 8, 8]} />
+                    <meshBasicMaterial color={fi % 2 === 0 ? '#fef08a' : '#fbbf24'} toneMapped={false} />
+                  </mesh>
+                ))}
+
+                {/* Marble Sky Cocktail Bar Counter + Backlit Champagne Shelf + 5 Barstools */}
+                <mesh position={[0, 0.52, -0.35]}>
+                  <boxGeometry args={[7.6, 1.04, 1.15]} />
+                  <meshStandardMaterial color="#161d26" roughness={0.3} metalness={0.4} />
+                </mesh>
+                <mesh position={[0, 1.06, -0.35]}>
+                  <boxGeometry args={[7.8, 0.08, 1.32]} />
+                  <meshStandardMaterial map={textures.marbleFloor} roughness={0.16} />
+                </mesh>
+                <mesh position={[0, 0.08, 0.24]}>
+                  <boxGeometry args={[7.4, 0.06, 0.06]} />
                   <meshBasicMaterial color="#fbbf24" toneMapped={false} />
                 </mesh>
+                {/* Backlit Champagne & Neon Accent Wall */}
+                <mesh position={[0, 1.55, -1.55]}>
+                  <boxGeometry args={[7.2, 2.4, 0.22]} />
+                  <meshStandardMaterial color="#0f172a" roughness={0.35} metalness={0.5} />
+                </mesh>
+                {[1.25, 1.85, 2.4].map((sy, si) => (
+                  <mesh key={`bar-shelf-${si}`} position={[0, sy, -1.38]}>
+                    <boxGeometry args={[6.4, 0.06, 0.24]} />
+                    <meshBasicMaterial color={si === 1 ? '#38bdf8' : '#fbbf24'} toneMapped={false} />
+                  </mesh>
+                ))}
+                {/* 5 Sleek Gold-Trimmed Barstools */}
+                {[-2.8, -1.4, 0, 1.4, 2.8].map((sx, si) => (
+                  <group key={`bstool-${si}`} position={[sx, 0, 0.78]}>
+                    <mesh position={[0, 0.38, 0]}>
+                      <cylinderGeometry args={[0.05, 0.05, 0.74, 8]} />
+                      <meshStandardMaterial color="#fbbf24" metalness={0.8} roughness={0.22} />
+                    </mesh>
+                    <mesh position={[0, 0.76, 0]}>
+                      <cylinderGeometry args={[0.26, 0.24, 0.1, 12]} />
+                      <meshStandardMaterial color="#1e293b" roughness={0.45} />
+                    </mesh>
+                  </group>
+                ))}
               </group>
-              {[-4.2, 0, 4.2].map((ux, ui) => (
-                <group key={`roof-umb-${ui}`} position={[ux, 0.14, 1.2]}>
+
+              {/* ROOFTOP OUTDOOR LED CINEMA / LIVE KPI BILLBOARD SCREEN (East Edge) */}
+              <group position={[7.4, 0.14, 1.4]} rotation={[0, -Math.PI / 2 + 0.14, 0]}>
+                <mesh position={[0, 1.95, 0]}>
+                  <boxGeometry args={[6.2, 3.1, 0.24]} />
+                  <meshStandardMaterial color="#0f172a" metalness={0.72} roughness={0.25} />
+                </mesh>
+                {/* Glowing Cinema Screen Frame */}
+                <mesh position={[0, 1.95, 0.14]}>
+                  <planeGeometry args={[5.8, 2.75]} />
+                  <meshBasicMaterial color="#0b1830" toneMapped={false} />
+                </mesh>
+                {/* Vibrant Live Data Bars on Outdoor Rooftop Screen */}
+                {[-2.0, -1.2, -0.4, 0.4, 1.2, 2.0].map((bx, bi) => (
+                  <mesh key={`rscr-bar-${bi}`} position={[bx, 1.45 + (bi % 3) * 0.22, 0.16]}>
+                    <boxGeometry args={[0.45, 0.85 + (bi % 3) * 0.45, 0.03]} />
+                    <meshBasicMaterial
+                      color={bi % 3 === 0 ? '#38bdf8' : bi % 3 === 1 ? '#34d399' : '#fbbf24'}
+                      toneMapped={false}
+                    />
+                  </mesh>
+                ))}
+                {/* Twin Steel Support Legs */}
+                {[-2.2, 2.2].map((lx, li) => (
+                  <mesh key={`cleg-${li}`} position={[lx, 0.35, 0]}>
+                    <boxGeometry args={[0.2, 0.7, 0.2]} />
+                    <meshStandardMaterial color="#334155" metalness={0.8} />
+                  </mesh>
+                ))}
+              </group>
+
+              {/* Executive Terrace Cafe Tables & Designer Parasols */}
+              {[-4.4, -0.4, 3.4].map((ux, ui) => (
+                <group key={`roof-umb-${ui}`} position={[ux, 0.14, 2.2]}>
                   <mesh position={[0, 0.74, 0]}>
                     <cylinderGeometry args={[0.98, 0.98, 0.07, 18]} />
-                    <meshStandardMaterial color="#e2e8f0" roughness={0.3} />
+                    <meshStandardMaterial color="#f8fafc" roughness={0.28} />
                   </mesh>
                   <mesh position={[0, 1.45, 0]}>
                     <cylinderGeometry args={[0.05, 0.06, 2.9, 8]} />
                     <meshStandardMaterial color="#334155" metalness={0.7} />
                   </mesh>
                   <mesh position={[0, 2.92, 0]}>
-                    <coneGeometry args={[2.1, 0.62, 12]} />
-                    <meshStandardMaterial color={ui === 1 ? '#334155' : '#475569'} roughness={0.72} />
+                    <coneGeometry args={[2.0, 0.58, 12]} />
+                    <meshStandardMaterial color={ui === 1 ? '#0f172a' : '#1e3a5f'} roughness={0.68} />
                   </mesh>
-                  {[-1.35, 1.35].map((cx, ci) => (
+                  {[-1.3, 1.3].map((cx, ci) => (
                     <mesh key={`rc-${ci}`} position={[cx, 0.45, 0]}>
-                      <boxGeometry args={[0.5, 0.5, 0.5]} />
-                      <meshStandardMaterial color="#64748b" roughness={0.55} />
+                      <boxGeometry args={[0.52, 0.52, 0.52]} />
+                      <meshStandardMaterial color="#cbd5e1" roughness={0.5} />
                     </mesh>
                   ))}
                 </group>

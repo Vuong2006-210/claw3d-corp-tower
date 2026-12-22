@@ -180,6 +180,27 @@ class AudioManager {
     this.patchActiveSpeaker({ speed });
   }
 
+  public setSpeechRate(rate: number) {
+    const clamped = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
+    const snapped: SpeechSpeed = clamped <= 0.94 ? 0.9 : clamped >= 1.08 ? 1.15 : 1;
+    this.speechSpeed = snapped;
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(VOICE_SPEED_STORAGE_KEY, String(snapped));
+      } catch {
+        // ignore
+      }
+    }
+    if (this.currentAudioEl) {
+      try {
+        this.currentAudioEl.playbackRate = clamped;
+      } catch {
+        // ignore
+      }
+    }
+    this.patchActiveSpeaker({ speed: snapped });
+  }
+
   public setVoiceMode(mode: VoiceMode) {
     this.voiceMode = mode;
     if (typeof window !== 'undefined') {

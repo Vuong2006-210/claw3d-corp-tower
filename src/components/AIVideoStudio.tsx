@@ -52,7 +52,7 @@ type VisualStyleOption =
 type SpeechRateOption = 0.95 | 1.05 | 1.15;
 type MusicMoodOption = 'tech_upbeat' | 'corp_modern' | 'lofi_chill' | 'none';
 type SubtitleStyleOption = 'karaoke' | 'minimal' | 'off';
-type QuickTemplateId = 'tiktok_ad' | 'corp_intro' | 'product_review' | 'flash_sale';
+type QuickTemplateId = 'character_3d_product' | 'tiktok_ad' | 'corp_intro' | 'product_review' | 'flash_sale';
 
 interface AiSceneItem {
   id: string;
@@ -126,6 +126,18 @@ const QUICK_TEMPLATES: {
   duration: number;
   buildTopic: (companyName: string, productName?: string) => string;
 }[] = [
+  {
+    id: 'character_3d_product',
+    badge: '🎧',
+    label: 'Nhân vật 3D Cầm SP',
+    sub: 'Pixar 3D cầm Tai nghe / SP giới thiệu',
+    aspect: '9:16',
+    style: 'Hoạt hình Pixar',
+    music: 'tech_upbeat',
+    duration: 30,
+    buildTopic: (co, prod) =>
+      `Nhân vật 3D ${co} cầm & giới thiệu ${prod || 'Tai nghe Chống ồn CSKH'} chống ồn chuẩn phòng thu`,
+  },
   {
     id: 'tiktok_ad',
     badge: '🔥',
@@ -341,6 +353,16 @@ export const AIVideoStudio: React.FC = () => {
     setStyle(tpl.style);
     setMusicMood(tpl.music);
     setDurationTarget(tpl.duration);
+    if (tpl.id === 'character_3d_product') {
+      const headset = products.find((p) => p.sku === 'HS-PRO' || p.name.toLowerCase().includes('tai nghe'));
+      const chosen = headset || selectedProduct;
+      if (headset) setSelectedProductId(headset.id);
+      setVoice('vi-VN-NamMinhNeural');
+      setSubtitleStyle('karaoke');
+      setTopic(tpl.buildTopic(companyProfile.name || 'CLAW3D', chosen?.name || 'Tai nghe Chống ồn CSKH'));
+      addNotification('success', `🎧 Đã kích hoạt chế độ Nhân vật 3D Pixar cầm & giới thiệu "${chosen?.name || 'Tai nghe Chống ồn CSKH'}"!`);
+      return;
+    }
     setTopic(tpl.buildTopic(companyProfile.name || 'CLAW3D', selectedProduct?.name));
   };
 
@@ -511,6 +533,7 @@ export const AIVideoStudio: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           topic: topic.trim(),
+          companyName: companyProfile.name || 'CLAW3D',
           template: activeTemplate,
           productInfo: selectedProduct
             ? {
@@ -577,6 +600,7 @@ export const AIVideoStudio: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           topic: topic.trim(),
+          companyName: companyProfile.name || 'CLAW3D',
           template: activeTemplate,
           productInfo: selectedProduct
             ? {
@@ -617,6 +641,8 @@ export const AIVideoStudio: React.FC = () => {
           scenes: scriptData.scenes,
           aspectRatio,
           style,
+          template: activeTemplate,
+          presenterId: selectedPresenter?.id || undefined,
         }),
       });
       const visData = (await visResp.json()) as {
@@ -675,6 +701,8 @@ export const AIVideoStudio: React.FC = () => {
           visualPrompt: sc.visualPrompt,
           aspectRatio,
           style,
+          template: activeTemplate,
+          presenterId: selectedPresenter?.id || undefined,
         }),
       });
       const data = (await resp.json()) as {
@@ -787,6 +815,8 @@ export const AIVideoStudio: React.FC = () => {
         body: JSON.stringify({
           jobId: jobId || undefined,
           topic: topic.trim(),
+          companyName: companyProfile.name || 'CLAW3D',
+          template: activeTemplate,
           scenes,
           productInfo: selectedProduct
             ? {
@@ -1109,9 +1139,10 @@ export const AIVideoStudio: React.FC = () => {
                   </span>
                   <span className="text-[11px] text-slate-400">Tự cân chỉnh khung hình & nhạc nền</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {QUICK_TEMPLATES.map((tpl) => {
                     const selected = activeTemplate === tpl.id;
+                    const isHero3D = tpl.id === 'character_3d_product';
                     return (
                       <button
                         key={tpl.id}
@@ -1119,7 +1150,9 @@ export const AIVideoStudio: React.FC = () => {
                         onClick={() => handleSelectTemplate(tpl)}
                         className={`p-2.5 rounded-xl border text-left transition ${
                           selected
-                            ? 'bg-gradient-to-br from-rose-500/20 via-amber-500/15 to-cyan-500/15 border-amber-400/70 shadow-md'
+                            ? 'bg-gradient-to-br from-rose-500/25 via-amber-500/20 to-cyan-500/20 border-amber-400/80 shadow-md shadow-amber-500/15'
+                            : isHero3D
+                            ? 'bg-gradient-to-br from-cyan-500/12 to-emerald-500/10 border-cyan-400/45 hover:border-cyan-300'
                             : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07] hover:border-white/20'
                         }`}
                       >
@@ -1127,11 +1160,18 @@ export const AIVideoStudio: React.FC = () => {
                           <span>{tpl.badge}</span>
                           <span className="leading-snug">{tpl.label}</span>
                         </div>
-                        <div className="text-[10px] text-slate-400 mt-1 leading-tight">{tpl.sub}</div>
+                        <div className="text-[10px] text-slate-300/80 mt-1 leading-tight">{tpl.sub}</div>
                       </button>
                     );
                   })}
                 </div>
+                {activeTemplate === 'character_3d_product' && (
+                  <div className="px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-500/15 via-emerald-500/12 to-amber-500/10 border border-cyan-400/35 text-[11px] text-cyan-100 flex items-center justify-between gap-2 flex-wrap">
+                    <span>
+                      ✨ <b>Chế độ Nhân vật 3D Cầm Sản Phẩm đang BẬT:</b> AI (Gemini Image 3D / Flux 3D) sẽ tự vẽ nhân vật 3D Pixar cầm & đeo <b>{selectedProduct?.name || 'Tai nghe Chống ồn CSKH'}</b> + gắn Pill tên giá phía trên, nhãn MC & phụ đề Karaoke chữ vàng!
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* 2. Product Picker (Full Name Visible) + Presenter MC Studio + Gemini Pro Auto-Connect */}

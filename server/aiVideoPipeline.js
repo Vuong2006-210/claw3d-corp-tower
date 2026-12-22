@@ -298,6 +298,64 @@ export function listRecentAiVideos(baseUrl) {
   });
 }
 
+function describeProductFor3DVisual(productInfo, topic = '') {
+  const raw = `${productInfo?.name || ''} ${productInfo?.sku || ''} ${topic || ''}`.toLowerCase();
+  if (raw.includes('tai nghe') || raw.includes('headset') || raw.includes('hs-pro') || raw.includes('chống ồn')) {
+    return {
+      objectEn: 'sleek matte-black over-ear active noise-cancelling wireless headphones with plush earcups and boom microphone',
+      wearingEn: 'wearing a sleek matte-black noise-cancelling headset with boom microphone over their ears while holding a second matte-black over-ear noise-cancelling headphone in their right hand',
+      isHeadset: true,
+    };
+  }
+  if (raw.includes('bàn phím') || raw.includes('keyboard')) {
+    return {
+      objectEn: 'sleek compact mechanical RGB backlit developer keyboard',
+      wearingEn: 'holding up a sleek compact mechanical RGB backlit keyboard proudly toward the camera',
+      isHeadset: false,
+    };
+  }
+  if (raw.includes('đèn') || raw.includes('ring') || raw.includes('studio')) {
+    return {
+      objectEn: 'sleek glowing LED studio ring light kit on compact tripod',
+      wearingEn: 'presenting a glowing LED studio ring light kit in a modern creator studio',
+      isHeadset: false,
+    };
+  }
+  if (raw.includes('camera') || raw.includes('điểm danh') || raw.includes('face')) {
+    return {
+      objectEn: 'sleek modern white and black AI facial recognition smart security camera',
+      wearingEn: 'holding up a sleek modern AI facial recognition smart camera in their right hand',
+      isHeadset: false,
+    };
+  }
+  if (raw.includes('pos') || raw.includes('máy quét') || raw.includes('scan')) {
+    return {
+      objectEn: 'sleek modern touchscreen POS payment terminal and wireless AI barcode scanner',
+      wearingEn: 'holding a sleek modern wireless POS smart device toward the camera',
+      isHeadset: false,
+    };
+  }
+  if (raw.includes('server') || raw.includes('rack') || raw.includes('node')) {
+    return {
+      objectEn: 'compact high-tech matte-black mini AI server cube with glowing cyan LED strips',
+      wearingEn: 'holding a compact high-tech mini AI server cube with glowing cyan LEDs',
+      isHeadset: false,
+    };
+  }
+  if (raw.includes('màn hình') || raw.includes('led')) {
+    return {
+      objectEn: 'ultra-thin glowing 4K business dashboard tablet and smart monitor display',
+      wearingEn: 'holding a sleek glowing glass tablet displaying colorful 3D business KPI charts',
+      isHeadset: false,
+    };
+  }
+  return {
+    objectEn: `sleek modern high-tech flagship product (${String(productInfo?.name || topic || 'smart device').slice(0, 60)})`,
+    wearingEn: `holding up a sleek modern flagship tech product (${String(productInfo?.name || topic || 'smart device').slice(0, 60)}) proudly in their right hand`,
+    isHeadset: false,
+  };
+}
+
 // ============================================================================
 // STEP 1: SMART SCRIPT & SCENE GENERATOR (GEMINI / OPENAI + ZERO-KEY FALLBACK)
 // ============================================================================
@@ -307,13 +365,78 @@ function buildFallbackScenes({
   durationTarget = 45,
   style = 'Điện ảnh 3D (UE5)',
   template = 'tiktok_ad',
+  mcName = '',
+  companyName = 'CLAW3D',
 }) {
-  const subject = String(topic || productInfo?.name || 'Văn phòng ảo 3D CLAW3D tự động bán hàng 24/7').trim();
+  const subject = String(productInfo?.name || topic || 'Tai nghe Chống ồn CSKH').trim();
   const priceText = productInfo?.price
     ? `${Math.round(Number(productInfo.price)).toLocaleString('vi-VN')} đồng`
     : 'mức ưu đãi cực kỳ hấp dẫn hôm nay';
   const styleSuffix = getStylePromptSuffix(style);
   const count = getSceneCountForDuration(durationTarget);
+
+  // SPECIAL MODE: 3D PIXAR CHARACTER HOLDING & PRESENTING THE PRODUCT (matches user reference 100%!)
+  if (template === 'character_3d_product') {
+    const prodVis = describeProductFor3DVisual(productInfo, topic);
+    const presenterLabel = mcName || 'Ngọc Vương';
+    const coLabel = companyName || 'CLAW3D';
+    const charBase =
+      'Pixar Disney 3D stylized friendly young Vietnamese male presenter with neat black hair, big expressive eyes, warm confident smile, wearing a crisp navy blue collared button-up shirt with a CLAW3D lanyard ID badge';
+    const officeBg =
+      'inside a bright modern corporate glass office hallway with warm wooden wall cabinets and glass partition walls, clean cinematic studio lighting, 8k 3D animation render, sharp focus, no text, no watermark';
+
+    const charScenes = [
+      {
+        title: 'Chào & Giơ Sản Phẩm 3D',
+        caption: `${subject.toUpperCase()}`,
+        narration: `Xin chào, tôi là ${presenterLabel} từ ${coLabel}. Trên tay tôi là ${subject} giúp làm việc tập trung và chuyên nghiệp suốt cả ngày!`,
+        visualPrompt: `medium portrait shot of ${charBase}, ${prodVis.wearingEn}, gesturing warmly with their other hand toward the camera, ${officeBg}`,
+        shotType: 'PRODUCT_FULL',
+      },
+      {
+        title: 'Trải Nghiệm Chống Ồn Thực Tế',
+        caption: prodVis.isHeadset ? 'CHỐNG ỒN CHỦ ĐỘNG ANC 🎧' : 'TÍNH NĂNG VƯỢT TRỘI ✨',
+        narration: prodVis.isHeadset
+          ? `Công nghệ chống ồn chủ động lọc sạch tạp âm văn phòng, micro thu âm trong trẻo giúp chăm sóc khách hàng rõ từng câu chữ.`
+          : `Thiết kế tinh gọn hiện đại tích hợp công nghệ thông minh, giúp đội ngũ thao tác nhanh chóng và nâng cao hiệu suất mỗi ngày.`,
+        visualPrompt: `close-up medium shot of ${charBase}, actively demonstrating ${prodVis.objectEn} with a happy amazed expression, pointing gently at the product details, subtle glowing cyan acoustic energy ring in the air, ${officeBg}`,
+        shotType: 'PRODUCT_FULL',
+      },
+      {
+        title: 'Cận Cảnh Thiết Kế Cao Cấp',
+        caption: 'THIẾT KẾ ÊM ÁI & BỀN BỈ 💎',
+        narration: prodVis.isHeadset
+          ? `Đệm tai mềm êm đeo tám tiếng không đau tai, khung nhẹ bền bỉ cùng kết nối không dây ổn định chỉ một chạm.`
+          : `Chất liệu hoàn thiện cao cấp, độ bền vượt trội và sẵn sàng đồng bộ mượt mà với toàn bộ hệ thống vận hành doanh nghiệp.`,
+        visualPrompt: `${charBase} holding ${prodVis.objectEn} closer to the camera with both hands to showcase its sleek matte finish and premium build quality, shallow depth of field, ${officeBg}`,
+        shotType: 'PRODUCT_FULL',
+      },
+      {
+        title: 'Ứng Dụng Thực Chiến Hiệu Quả',
+        caption: 'CHUẨN PHÒNG THU 5 SAO ⭐',
+        narration: `Hàng trăm đội ngũ bán hàng và chăm sóc khách hàng đã tin dùng ${subject} để chốt đơn nhanh hơn và nâng tầm trải nghiệm khách VIP.`,
+        visualPrompt: `${charBase} ${prodVis.isHeadset ? 'wearing the sleek matte-black noise-cancelling headset with boom mic' : `using ${prodVis.objectEn}`} while smiling confidently beside a sleek glass office desk with soft glowing 5-star icons, ${officeBg}`,
+        shotType: 'PRODUCT_FULL',
+      },
+      {
+        title: 'Ưu Đãi & Chốt Đơn Ngay',
+        caption: 'ƯU ĐÃI HÔM NAY 🚀',
+        narration: `Giá ưu đãi hôm nay chỉ ${priceText}, bảo hành chính hãng. Nhắn tin ngay cho kênh để đặt hàng và nhận giao siêu tốc nhé!`,
+        visualPrompt: `${charBase} holding up ${prodVis.objectEn} proudly in right hand while giving an enthusiastic thumbs-up gesture with left hand, warm celebratory studio rim lighting, ${officeBg}`,
+        shotType: 'PRODUCT_FULL',
+      },
+    ];
+
+    const pickedChar = charScenes.slice(0, Math.min(count, charScenes.length));
+    const camCycle = ['push-in', 'orbit', 'pan-right', 'reveal'];
+    const sfxCycle = ['pop', 'whoosh', 'pop', 'whoosh', 'ding'];
+    return pickedChar.map((sc, i) => ({
+      id: `SC-${i + 1}`,
+      ...sc,
+      cameraMotion: camCycle[i % camCycle.length],
+      sfx: i === pickedChar.length - 1 ? 'ding' : sfxCycle[i % sfxCycle.length],
+    }));
+  }
 
   const hookByTemplate = {
     tiktok_ad: {
@@ -448,13 +571,17 @@ export async function generateAiVideoScript(input) {
   const presenterRecord = presenterId ? getPresenterById(presenterId) : null;
   const mcName = String(presenterName || presenterRecord?.name || '').trim();
   const mcRole = String(presenterRole || presenterRecord?.roleTitle || '').trim();
+  const companyName = String(input?.companyName || 'CLAW3D').trim();
+  const is3DCharMode = template === 'character_3d_product';
   const hasPresenter = Boolean(presenterRecord || mcName);
 
   const subject = String(topic || productInfo?.name || 'Văn phòng ảo 3D CLAW3D tự động bán hàng 24/7').trim();
   const targetScenes = getSceneCountForDuration(durationTarget);
-  const styleSuffix = getStylePromptSuffix(style);
+  const styleSuffix = is3DCharMode ? getStylePromptSuffix('Hoạt hình Pixar') : getStylePromptSuffix(style);
+  const prodVis = describeProductFor3DVisual(productInfo, subject);
 
   const assignDefaultShotType = (idx, total) => {
+    if (is3DCharMode) return 'PRODUCT_FULL';
     if (!hasPresenter) return 'PRODUCT_FULL';
     if (presenterLayout === 'split_stage') return idx === 0 ? 'PRESENTER_FULL' : 'SPLIT_STAGE';
     if (presenterLayout === 'presenter_only') return 'PRESENTER_FULL';
@@ -462,7 +589,13 @@ export async function generateAiVideoScript(input) {
     return 'PRODUCT_PIP';
   };
 
-  const presenterPromptNote = hasPresenter
+  const presenterPromptNote = is3DCharMode
+    ? `CHẾ ĐỘ ĐẶC BIỆT — NHÂN VẬT 3D PIXAR CẦM & GIỚI THIỆU SẢN PHẨM:
+- MC 3D tên "${mcName || 'Ngọc Vương'}" (${mcRole || `Đại diện ${companyName}`}) mặc áo sơ mi xanh navy đeo thẻ CLAW3D, đứng trong văn phòng kính hiện đại.
+- MỌI CẢNH bắt buộc viết visualPrompt bằng tiếng Anh mô tả RÕ nhân vật 3D Pixar đang CẦM, ĐEO hoặc GIƠ TRỰC TIẾP sản phẩm (${prodVis.objectEn}) hướng về ống kính để giới thiệu!
+- Đặt shotType="PRODUCT_FULL" cho tất cả các cảnh.
+- Cảnh 1 bắt buộc mở lời chào tự nhiên: "Xin chào, tôi là ${mcName || 'Ngọc Vương'} từ ${companyName}..." và giới thiệu ngay sản phẩm.`
+    : hasPresenter
     ? `Video có NGƯỜI THUYẾT TRÌNH (MC) thật tên "${mcName || 'Đại diện công ty'}" (${mcRole || 'Chuyên gia sản phẩm'}). Hãy viết lời thoại ngôi thứ nhất tự nhiên như MC đang nói chuyện trực tiếp trước ống kính để giới thiệu sản phẩm của công ty. Cảnh 1 và cảnh cuối đặt shotType="PRESENTER_FULL", các cảnh giới thiệu sản phẩm giữa đặt shotType="${presenterLayout === 'split_stage' ? 'SPLIT_STAGE' : 'PRODUCT_PIP'}".`
     : '';
 
@@ -531,10 +664,11 @@ QUY TẮC KHỚP LỜI & HÌNH:
               narration: String(s.narration || ''),
               visualPrompt: String(s.visualPrompt || styleSuffix),
               caption: String(s.caption || s.title || '').toUpperCase(),
-              shotType:
-                s.shotType === 'PRESENTER_FULL' || s.shotType === 'PRODUCT_PIP' || s.shotType === 'SPLIT_STAGE'
-                  ? s.shotType
-                  : assignDefaultShotType(idx, total),
+              shotType: is3DCharMode
+                ? 'PRODUCT_FULL'
+                : s.shotType === 'PRESENTER_FULL' || s.shotType === 'PRODUCT_PIP' || s.shotType === 'SPLIT_STAGE'
+                ? s.shotType
+                : assignDefaultShotType(idx, total),
             })),
           };
         }
@@ -586,12 +720,14 @@ QUY TẮC KHỚP LỜI & HÌNH:
     durationTarget,
     style,
     template,
+    mcName,
+    companyName,
   }).map((sc, idx, arr) => {
-    const shotType = assignDefaultShotType(idx, arr.length);
+    const shotType = is3DCharMode ? 'PRODUCT_FULL' : assignDefaultShotType(idx, arr.length);
     let narration = sc.narration;
-    if (hasPresenter && idx === 0) {
+    if (!is3DCharMode && hasPresenter && idx === 0) {
       narration = `Xin chào! Mình là ${mcName || 'đại diện CLAW3D'}. Hôm nay mời bạn khám phá ${productInfo?.name || subject} cực kỳ ấn tượng!`;
-    } else if (hasPresenter && idx === arr.length - 1) {
+    } else if (!is3DCharMode && hasPresenter && idx === arr.length - 1) {
       narration = `Nhắn ngay cho ${mcName || 'CLAW3D'} hoặc bấm link trên trang shop để nhận ưu đãi tốt nhất hôm nay nhé!`;
     }
     return { ...sc, narration, shotType };
@@ -730,6 +866,129 @@ async function fetchCuratedStockPhotoToFile(photoEntry, outPath) {
   return false;
 }
 
+/**
+ * Tier 1A: Google Gemini Native Image Generation (Nano Banana / gemini-2.5-flash-image / Imagen 3)
+ * Uses the user's shared Gemini Pro key & optional presenter reference photo so the 3D Pixar character
+ * visibly holds/wears the exact company product across every scene!
+ */
+async function tryGenerateGeminiNativeImage({ prompt, aspectRatio = '9:16', outPath, presenterFilePath = null }) {
+  const geminiKey = getSharedGeminiKey();
+  if (!geminiKey) return null;
+
+  const ratioHint =
+    aspectRatio === '9:16'
+      ? 'vertical 9:16 portrait framing'
+      : aspectRatio === '16:9'
+      ? 'widescreen 16:9 horizontal framing'
+      : '1:1 square framing';
+
+  const parts = [];
+  if (presenterFilePath && fs.existsSync(presenterFilePath)) {
+    const refInline = readImageAsGeminiInlineData(presenterFilePath);
+    if (refInline) {
+      parts.push({
+        text: `Reference presenter portrait (transform this person into a charming Pixar/Disney 3D stylized character keeping their likeness, hair and friendly smile, wearing a navy collared shirt with a CLAW3D badge):`,
+      });
+      parts.push(refInline);
+    }
+  }
+  parts.push({
+    text: `Generate a crisp, ultra-detailed, high-resolution image in ${ratioHint}. ${prompt}. Strictly NO text, NO captions, NO watermarks inside the generated artwork.`,
+  });
+
+  const imageModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
+  for (const model of imageModels) {
+    try {
+      const resp = await axios.post(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          contents: [{ parts }],
+          generationConfig: {
+            responseModalities: ['IMAGE', 'TEXT'],
+          },
+        },
+        { timeout: 35000 }
+      );
+      const candidates = resp.data?.candidates || [];
+      for (const cand of candidates) {
+        const cParts = cand?.content?.parts || [];
+        for (const p of cParts) {
+          const inline = p.inlineData || p.inline_data;
+          if (inline?.data && String(inline.mimeType || inline.mime_type || '').startsWith('image/')) {
+            const buf = Buffer.from(inline.data, 'base64');
+            if (isValidImageBuffer(buf)) {
+              fs.writeFileSync(outPath, buf);
+              return `gemini-3d (${model})`;
+            }
+          }
+        }
+      }
+    } catch (err) {
+      const code = err?.response?.status || '';
+      console.warn(`[AIVideo GeminiImage] ${model} fallback (${code}):`, err.message);
+    }
+  }
+
+  // Fallback to Imagen 3 predict endpoint on the same Gemini API key
+  try {
+    const imgResp = await axios.post(
+      `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(geminiKey)}`,
+      {
+        instances: [{ prompt: `${prompt}, ${ratioHint}, no text, no watermark` }],
+        parameters: {
+          sampleCount: 1,
+          aspectRatio: aspectRatio === '16:9' ? '16:9' : aspectRatio === '1:1' ? '1:1' : '9:16',
+        },
+      },
+      { timeout: 35000 }
+    );
+    const b64 = imgResp.data?.predictions?.[0]?.bytesBase64Encoded;
+    if (b64) {
+      const buf = Buffer.from(b64, 'base64');
+      if (isValidImageBuffer(buf)) {
+        fs.writeFileSync(outPath, buf);
+        return 'gemini-imagen3';
+      }
+    }
+  } catch (err) {
+    console.warn('[AIVideo Imagen3] fallback:', err.message);
+  }
+
+  return null;
+}
+
+/**
+ * Tier 2A (100% Free Zero-Key AI Image): Pollinations Flux 3D generation
+ */
+async function tryGeneratePollinationsFluxImage({ prompt, width, height, seed, outPath }) {
+  const safePrompt = encodeURIComponent(String(prompt || '').slice(0, 650));
+  const urls = [
+    `https://image.pollinations.ai/prompt/${safePrompt}?width=${width}&height=${height}&model=flux&nologo=true&seed=${seed}`,
+    `https://image.pollinations.ai/prompt/${safePrompt}?width=${width}&height=${height}&nologo=true&seed=${seed + 7}`,
+  ];
+  for (const url of urls) {
+    try {
+      const resp = await axios.get(url, {
+        responseType: 'arraybuffer',
+        timeout: 24000,
+        maxRedirects: 5,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          Accept: 'image/*',
+        },
+      });
+      const buf = Buffer.from(resp.data);
+      if (resp.status === 200 && isValidImageBuffer(buf)) {
+        fs.writeFileSync(outPath, buf);
+        return 'pollinations-3d';
+      }
+    } catch (err) {
+      console.warn('[AIVideo Pollinations] retry/fallback:', err.message);
+    }
+  }
+  return null;
+}
+
 export async function generateSingleSceneVisual({
   jobId,
   sceneIndex,
@@ -737,8 +996,10 @@ export async function generateSingleSceneVisual({
   sceneHint = '',
   aspectRatio = '9:16',
   style = 'Điện ảnh 3D (UE5)',
+  template = 'tiktok_ad',
+  presenterId = '',
   seed,
-  imageEngine = 'hd-scene',
+  imageEngine = 'auto-ai',
   usedKeys,
 }) {
   const { jobId: safeJobId, jobDir } = ensureJobDir(jobId);
@@ -747,13 +1008,33 @@ export async function generateSingleSceneVisual({
   const outPath = path.join(jobDir, outName);
   const usedSeed = seed ?? Math.floor(10000 + Math.random() * 899999);
   const cleanPrompt = String(visualPrompt || `cinematic 3D futuristic office headquarters, ${getStylePromptSuffix(style)}`).trim();
+  const presenterRecord = presenterId ? getPresenterById(presenterId) : null;
+  const wantsAi3D =
+    template === 'character_3d_product' ||
+    String(style || '').toLowerCase().includes('pixar') ||
+    imageEngine === 'ai-3d' ||
+    imageEngine === 'gemini';
 
   let source = 'hd-photo';
   let saved = false;
 
-  // Tier 1: Optional OpenAI DALL-E 3 if OPENAI_API_KEY configured & requested
-  const openaiKey = (process.env.OPENAI_API_KEY || '').trim();
-  if (imageEngine === 'openai' && openaiKey) {
+  // Tier 1A: Google Gemini Native 3D Image Generation (prioritized for 3D Character Holding Product & Pixar mode!)
+  if (!saved && (wantsAi3D || Boolean(getSharedGeminiKey()))) {
+    const gemSrc = await tryGenerateGeminiNativeImage({
+      prompt: cleanPrompt,
+      aspectRatio,
+      outPath,
+      presenterFilePath: wantsAi3D ? presenterRecord?.filePath || null : null,
+    });
+    if (gemSrc) {
+      source = gemSrc;
+      saved = true;
+    }
+  }
+
+  // Tier 1B: Optional OpenAI DALL-E 3 if OPENAI_API_KEY configured
+  const openaiKey = getSharedOpenAIKey();
+  if (!saved && (imageEngine === 'openai' || wantsAi3D) && openaiKey) {
     try {
       const size = aspectRatio === '9:16' ? '1024x1792' : aspectRatio === '16:9' ? '1792x1024' : '1024x1024';
       const resp = await axios.post(
@@ -764,7 +1045,7 @@ export async function generateSingleSceneVisual({
       const b64 = resp.data?.data?.[0]?.b64_json;
       if (b64) {
         fs.writeFileSync(outPath, Buffer.from(b64, 'base64'));
-        source = 'ai-pro';
+        source = 'openai-dalle3';
         saved = true;
       }
     } catch (err) {
@@ -772,7 +1053,22 @@ export async function generateSingleSceneVisual({
     }
   }
 
-  // Tier 2: Crisp, Zero-Watermark, Topic-Matched HD Commercial Photography (cached locally for instant speed!)
+  // Tier 2A: Free Zero-Key AI 3D Image Generation (Pollinations Flux) when in 3D Character / Pixar mode!
+  if (!saved && wantsAi3D) {
+    const pollSrc = await tryGeneratePollinationsFluxImage({
+      prompt: cleanPrompt,
+      width,
+      height,
+      seed: usedSeed + sceneIndex * 13,
+      outPath,
+    });
+    if (pollSrc) {
+      source = pollSrc;
+      saved = true;
+    }
+  }
+
+  // Tier 2B: Crisp, Zero-Watermark, Topic-Matched HD Commercial Photography (cached locally for instant speed!)
   if (!saved) {
     const salt = seed ? Math.abs(Number(seed)) % CURATED_SCENE_PHOTOS.length : Math.floor(Math.random() * 7);
     const chosen = pickBestCuratedPhoto(`${sceneHint} ${cleanPrompt}`, sceneIndex, usedKeys || new Set(), salt);
@@ -808,7 +1104,9 @@ export async function generateAllSceneVisuals({
   scenes = [],
   aspectRatio = '9:16',
   style = 'Điện ảnh 3D (UE5)',
-  imageEngine = 'hd-scene',
+  template = 'tiktok_ad',
+  presenterId = '',
+  imageEngine = 'auto-ai',
 }) {
   const { jobId: safeJobId, jobDir } = ensureJobDir(jobId);
   const usedKeys = new Set();
@@ -840,6 +1138,8 @@ export async function generateAllSceneVisuals({
       sceneHint: `${sc.title || ''} ${sc.caption || ''} ${sc.narration || ''}`,
       aspectRatio,
       style,
+      template,
+      presenterId,
       imageEngine,
       usedKeys,
     });
@@ -1241,24 +1541,33 @@ function writeAssSubtitlesFile({
   presenterName = '',
   presenterRole = '',
   productLabel = '',
+  is3DCharMode = false,
 }) {
   const isVertical = aspectRatio === '9:16';
-  const subFontSize = subtitleStyle === 'minimal' ? (isVertical ? 32 : 28) : isVertical ? 42 : 36;
+  const subFontSize = subtitleStyle === 'minimal' ? (isVertical ? 32 : 28) : isVertical ? 44 : 36;
   const capFontSize = isVertical ? 46 : 40;
   const introFontSize = isVertical ? 50 : 44;
-  const subMarginV = isVertical ? 245 : 54; // Safe zone well above TikTok bottom caption UI
+  const subMarginV = isVertical ? (is3DCharMode ? 210 : 245) : 54; // Safe zone matching reference layout
   const capMarginV = isVertical ? 148 : 44;
-  const maxChars = isVertical ? 26 : 46;
-  const maxWords = isVertical ? 7 : 9;
+  const maxChars = isVertical ? 24 : 46;
+  const maxWords = isVertical ? 6 : 9;
 
   // Subtitle style definitions:
-  // KaraokeSub: Bright warm yellow/white bold with thick black outline
+  // KaraokeSub: Bright warm yellow bold with thick black outline (exact reference visual!)
   // MinimalSub: Clean crisp white with sleek dark box backing (BorderStyle=3)
   // Watermark: Alignment=9 (Top-Right corner!) with subtle opacity
   const subStyleLine =
     subtitleStyle === 'minimal'
       ? `Style: SubLine,Arial,${subFontSize},&H00FFFFFF,&H00FFFFFF,&H00101828,&H90080C18,-1,0,0,0,100,100,0.4,0,3,10,0,2,48,48,${subMarginV},1`
-      : `Style: SubLine,Arial,${subFontSize},&H0024E8FF,&H00FFFFFF,&H00000000,&H85000000,-1,0,0,0,100,100,0.3,0,1,3.8,1.8,2,44,44,${subMarginV},1`;
+      : `Style: SubLine,Arial,${subFontSize},&H003CE0FF,&H00FFFFFF,&H00000000,&H90000000,-1,0,0,0,100,100,0.3,0,1,4.4,2.0,2,42,42,${subMarginV},1`;
+
+  const presenterTagStyle = is3DCharMode
+    ? `Style: PresenterTag,Arial,${isVertical ? 26 : 24},&H00FFFFFF,&H0022D3EE,&H00120B08,&HB8120B08,-1,0,0,0,100,100,0.3,0,3,10,0,2,28,28,${isVertical ? 335 : 112},1`
+    : `Style: PresenterTag,Arial,${isVertical ? 26 : 24},&H00FFFFFF,&H0022D3EE,&H000B1120,&HB50B1120,-1,0,0,0,100,100,0.3,0,3,9,0,1,34,34,${isVertical ? 345 : 108},1`;
+
+  const productBadgeStyle = is3DCharMode
+    ? `Style: ProductBadge,Arial,${isVertical ? 28 : 25},&H00FFFFFF,&H0034D399,&H0018221D,&HE00E1722,-1,0,0,0,100,100,0.4,0,3,11,0,8,32,32,${isVertical ? 128 : 34},1`
+    : `Style: ProductBadge,Arial,${isVertical ? 26 : 24},&H000F172A,&H000F172A,&H0034D399,&HE834D399,-1,0,0,0,100,100,0.3,0,3,8,0,7,32,32,${isVertical ? 88 : 28},1`;
 
   const header = [
     '[Script Info]',
@@ -1276,8 +1585,8 @@ function writeAssSubtitlesFile({
     `Style: IntroTitle,Arial,${introFontSize},&H0038E8FF,&H00FFFFFF,&H000B1120,&HAA0B1120,-1,0,0,0,100,100,0.8,0,1,4.2,2.2,5,54,54,40,1`,
     `Style: Watermark,Arial,24,&H45FFFFFF,&H45FFFFFF,&H65000000,&H00000000,-1,0,0,0,100,100,0.4,0,1,2,1,9,32,32,42,1`,
     `Style: OutroBadge,Arial,30,&H004ADE80,&H00FFFFFF,&H00000000,&H99000000,-1,0,0,0,100,100,0.4,0,1,3,1.5,2,44,44,${isVertical ? 145 : 22},1`,
-    `Style: PresenterTag,Arial,${isVertical ? 26 : 24},&H00FFFFFF,&H0022D3EE,&H000B1120,&HB50B1120,-1,0,0,0,100,100,0.3,0,3,9,0,1,34,34,${isVertical ? 345 : 108},1`,
-    `Style: ProductBadge,Arial,${isVertical ? 26 : 24},&H000F172A,&H000F172A,&H0034D399,&HE834D399,-1,0,0,0,100,100,0.3,0,3,8,0,7,32,32,${isVertical ? 88 : 28},1`,
+    presenterTagStyle,
+    productBadgeStyle,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -1298,34 +1607,45 @@ function writeAssSubtitlesFile({
     }
   }
 
-  // Prominent 2-second Intro Title Card
+  // Prominent 2-second Intro Title Card (hidden in 3D Character showcase so character face is never covered!)
   const cleanIntro = escapeAssText(introTitle).trim();
-  if (cleanIntro && !presenterName) {
+  if (cleanIntro && !presenterName && !is3DCharMode) {
     const shortIntro = cleanIntro.length > 52 ? `${cleanIntro.slice(0, 49)}...` : cleanIntro;
     events.push(
       `Dialogue: 2,${formatAssTime(0.05)},${formatAssTime(Math.min(2.2, totalDur))},IntroTitle,,0,0,0,,{\\fad(180,260)}${wrapPhraseTwoLines(shortIntro.toUpperCase(), isVertical ? 20 : 34)}`
     );
   }
 
-  // Sleek MC Lower-Third Nameplate during opening & closing when Human Presenter is enabled
-  const cleanMc = escapeAssText(presenterName).trim();
+  // Sleek MC Lower-Third Nameplate (full-video in 3D Character mode, opening/closing in standard mode)
+  const cleanMc = escapeAssText(presenterName || (is3DCharMode ? 'Ngọc Vương' : '')).trim();
   if (cleanMc) {
     const mcTag = presenterRole ? `${cleanMc} • ${escapeAssText(presenterRole).trim()}` : cleanMc;
-    events.push(
-      `Dialogue: 3,${formatAssTime(0.15)},${formatAssTime(Math.min(4.8, totalDur))},PresenterTag,,0,0,0,,{\\fad(220,250)}MC: ${mcTag}`
-    );
-    if (totalDur > 8) {
+    if (is3DCharMode) {
       events.push(
-        `Dialogue: 3,${formatAssTime(Math.max(5, totalDur - 4.0))},${formatAssTime(totalDur)},PresenterTag,,0,0,0,,{\\fad(220,200)}MC: ${mcTag}`
+        `Dialogue: 3,${formatAssTime(0.1)},${formatAssTime(totalDur)},PresenterTag,,0,0,0,,{\\fad(180,180)}MC: ${mcTag}`
       );
+    } else {
+      events.push(
+        `Dialogue: 3,${formatAssTime(0.15)},${formatAssTime(Math.min(4.8, totalDur))},PresenterTag,,0,0,0,,{\\fad(220,250)}MC: ${mcTag}`
+      );
+      if (totalDur > 8) {
+        events.push(
+          `Dialogue: 3,${formatAssTime(Math.max(5, totalDur - 4.0))},${formatAssTime(totalDur)},PresenterTag,,0,0,0,,{\\fad(220,200)}MC: ${mcTag}`
+        );
+      }
     }
   }
 
-  // Product Name + Price Tag Pill across product showcase scenes
+  // Product Name + Price Tag Pill across top center (exact visual match to reference!)
   const cleanProd = escapeAssText(productLabel).trim();
-  if (cleanProd && totalDur > 2.5) {
+  if (cleanProd && totalDur > 1.5) {
+    const parts = cleanProd.split('·');
+    const styledProd =
+      is3DCharMode && parts.length === 2
+        ? `${parts[0].trim()} · {\\c&H99D334&}${parts[1].trim()}`
+        : cleanProd.slice(0, 46);
     events.push(
-      `Dialogue: 3,${formatAssTime(1.2)},${formatAssTime(Math.max(2.5, totalDur - 1.0))},ProductBadge,,0,0,0,,{\\fad(200,200)}${cleanProd.slice(0, 44)}`
+      `Dialogue: 3,${formatAssTime(is3DCharMode ? 0.1 : 1.2)},${formatAssTime(Math.max(2.0, totalDur - 0.3))},ProductBadge,,0,0,0,,{\\fad(200,200)}${styledProd}`
     );
   }
 
@@ -1334,8 +1654,8 @@ function writeAssSubtitlesFile({
     const t0 = sc.startSec;
     const t1 = Math.max(t0 + 0.5, sc.startSec + sc.durationSec - 0.12);
 
-    // Top highlight badge (skip overlapping first 2s intro card on scene 0)
-    if (sc.caption && subtitleStyle !== 'off') {
+    // Top highlight badge (skip when centered ProductBadge is active in 3D Character mode so top never overlaps!)
+    if (sc.caption && subtitleStyle !== 'off' && !(is3DCharMode && cleanProd)) {
       const capStart = sIdx === 0 && cleanIntro ? Math.min(t1 - 0.4, t0 + 2.1) : t0;
       if (t1 - capStart > 0.4) {
         events.push(
@@ -1520,6 +1840,7 @@ async function assembleFinalMp4({ jobId, jobDir, scenes, resolvedImages, payload
       ? saveDataUrlImageToJob(jobDir, productInfo.imageUrl, 'product_real')
       : null;
 
+  const is3DCharMode = payload?.template === 'character_3d_product';
   const assPath = path.join(jobDir, 'sub.ass');
   const introTitle = String(topic || scenes[0]?.caption || '').trim();
   writeAssSubtitlesFile({
@@ -1534,6 +1855,7 @@ async function assembleFinalMp4({ jobId, jobDir, scenes, resolvedImages, payload
     presenterName,
     presenterRole,
     productLabel,
+    is3DCharMode,
   });
 
   const bgmPath = await ensureBackgroundMusicMp3(musicMood);
@@ -1648,7 +1970,7 @@ async function assembleFinalMp4({ jobId, jobDir, scenes, resolvedImages, payload
     timedScenes.map(async (sc, idx) => {
       const clipDur = sc.durationSec + (idx < timedScenes.length - 1 ? fadeDur : 0);
 
-      if (presenterPath && fs.existsSync(presenterPath)) {
+      if (!is3DCharMode && presenterPath && fs.existsSync(presenterPath)) {
         const rawShot = scenes[idx]?.shotType;
         const shotType =
           rawShot === 'PRESENTER_FULL' || rawShot === 'PRODUCT_PIP' || rawShot === 'SPLIT_STAGE'
@@ -2028,12 +2350,14 @@ export function startAutoCreateAiVideoJob(payload, baseUrl) {
       scenes,
     });
 
-    // Stage 2 (40%): Visuals
+    // Stage 2 (40%): Visuals (passes template & presenterId so 3D Character mode generates Pixar 3D character holding product!)
     const visRes = await generateAllSceneVisuals({
       jobId,
       scenes,
       aspectRatio: payload?.aspectRatio || '9:16',
       style: payload?.style || 'Điện ảnh 3D (UE5)',
+      template: payload?.template || 'tiktok_ad',
+      presenterId: payload?.presenterId || '',
     });
 
     const enrichedScenes = scenes.map((sc, idx) => {
@@ -2122,6 +2446,8 @@ export function startAiVideoRenderJob(payload, baseUrl) {
           visualPrompt: sc.visualPrompt || sc.title,
           aspectRatio: payload?.aspectRatio || '9:16',
           style: payload?.style || 'Điện ảnh 3D (UE5)',
+          template: payload?.template || 'tiktok_ad',
+          presenterId: payload?.presenterId || '',
         });
         imgPath = gen.filePath;
       }

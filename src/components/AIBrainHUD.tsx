@@ -72,6 +72,7 @@ interface HistoryEntry {
   latencyMs?: number;
   time: string;
   executed?: ExecutedToolBadge[];
+  citations?: { docTitle: string; score?: number }[];
 }
 
 const TOOL_QUICK_COMMANDS = [
@@ -273,6 +274,7 @@ export const AIBrainHUD: React.FC = () => {
           provider: res.modelUsed || res.providerUsed,
           latencyMs: res.latencyMs,
           time: office.officeTime,
+          citations: res.citations,
         },
         ...prev.slice(0, 7),
       ]);
@@ -559,6 +561,18 @@ export const AIBrainHUD: React.FC = () => {
                   </div>
                   <div className="text-slate-400 text-[10.5px] italic">“{item.prompt}”</div>
                   <div className="text-slate-100 leading-relaxed whitespace-pre-line">{item.reply}</div>
+                  {item.citations && item.citations.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {item.citations.map((c, idx) => (
+                        <span
+                          key={`${c.docTitle}-${idx}`}
+                          className="px-1.5 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/35 text-[9.5px] font-bold text-cyan-200"
+                        >
+                          📚 Nguồn: {c.docTitle}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {item.executed && item.executed.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {item.executed.map((ex, idx) => (

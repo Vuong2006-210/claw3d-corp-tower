@@ -15,6 +15,8 @@ import { omnichannelAI } from './omnichannelAI.js';
 import { aiBrain } from './aiBrain.js';
 import { videoProConfig } from './videoProConfig.js';
 import { executeAgentToolCommand, generateLiveExecutiveMeeting } from './agentTools.js';
+import { knowledgeBase } from './knowledgeBase.js';
+import { workflowEngine } from './workflowEngine.js';
 import {
   deletePresenterById,
   getPresentersDir,
@@ -572,6 +574,19 @@ app.post('/api/shop/orders', async (req, res) => {
       bypassCooldown: true,
     });
 
+    // Trigger Multi-Agent Workflow Engine on ORDER_CREATED & LOW_STOCK
+    const publicBase = resolvePublicBaseUrl(req);
+    void workflowEngine.triggerEvent('ORDER_CREATED', { order, amount: order.total }, publicBase);
+    const minItemStock = Math.min(
+      ...(order.items || []).map((it) => {
+        const p = clawDb.data.products.find((pr) => pr.id === it.productId || pr.sku === it.sku);
+        return p ? Number(p.stock) : 99;
+      })
+    );
+    if (Number.isFinite(minItemStock) && minItemStock <= 5) {
+      void workflowEngine.triggerEvent('LOW_STOCK', { order, minStock: minItemStock }, publicBase);
+    }
+
     return res.json({
       ok: true,
       order,
@@ -658,6 +673,11 @@ app.post('/api/payments/webhook', async (req, res) => {
           severity: 'P1',
           bypassCooldown: true,
         });
+        void workflowEngine.triggerEvent(
+          'PAYMENT_CONFIRMED',
+          { order: result.order, amount: tx.amount },
+          resolvePublicBaseUrl(req)
+        );
       }
     }
     return res.json({ ok: true, processed: txs.length, settledOrders: settled });
@@ -692,6 +712,11 @@ app.post('/api/payments/simulate', async (req, res) => {
         bypassCooldown: true,
         bypassQuietHours: true,
       });
+      void workflowEngine.triggerEvent(
+        'PAYMENT_CONFIRMED',
+        { order: result.order, amount: payAmt },
+        resolvePublicBaseUrl(req)
+      );
     }
     return res.json(result);
   } catch (err) {
@@ -1275,20 +1300,21 @@ app.post('/api/shop/ai-chat', async (req, res) => {
       .map((p) => `- [${p.sku}] ${p.name}: ${Math.round(Number(p.price)).toLocaleString('vi-VN')}đ (còn ${p.stock} · ${p.category})`)
       .join('\n');
 
+    const rag = knowledgeBase.buildRagContext(message, 2);
     const sysPrompt = `Bạn là Trợ lý Tư vấn Bán hàng AI thân thiện của ${catalog.companyName}.
 Danh mục sản phẩm thật hiện có trong kho:
 ${prodListText}
 
-Chính sách:
+${rag.contextBlock ? `${rag.contextBlock}\n` : ''}Chính sách:
 - Mã giảm giá đang mở: CLAW10 (giảm 10%), VIP500K (giảm 500.000đ).
 - Giao hàng: Miễn phí ship cho phần mềm số và đơn từ 5.000.000đ; nội thành HN/HCM 25.000đ; toàn quốc 38.000đ.
 - Thanh toán: VietQR tự động xác nhận sau 3 giây hoặc Tiền mặt COD.
-Trả lời tiếng Việt tự nhiên, ngắn gọn (2–4 câu), tư vấn đúng giá/tồn kho thật và gợi ý 1–2 sản phẩm phù hợp nhất.`;
+Trả lời tiếng Việt tự nhiên, ngắn gọn (2–4 câu), tư vấn đúng giá/tồn kho/chính sách thật (ghi rõ [Nguồn: ...] nếu trích tài liệu) và gợi ý 1–2 sản phẩm phù hợp nhất.`;
 
     const aiRes = await aiBrain.chat({
       prompt: `${sysPrompt}\n\nKhách hàng hỏi: ${message}`,
-      agentRole: '@CS',
-      context: { companyName: catalog.companyName },
+      role: '@CS',
+      companyName: catalog.companyName,
     });
 
     const lower = message.toLowerCase();
@@ -1309,6 +1335,7 @@ Trả lời tiếng Việt tự nhiên, ngắn gọn (2–4 câu), tư vấn đ�
       ok: true,
       reply: aiRes.reply,
       providerUsed: aiRes.modelUsed || aiRes.providerUsed,
+      citations: rag.citations,
       recommended,
     });
   } catch (err) {
@@ -1386,6 +1413,101 @@ app.get('/api/mobile/alerts', (_req, res) => {
     pendingVideo: proSt.pendingApproval || null,
     serverTime: new Date().toISOString(),
   });
+});
+
+// ============================================================================
+// DEEP FEATURE 1: COMPANY KNOWLEDGE BRAIN (RAG) API
+// ============================================================================
+app.get('/api/kb/docs', (_req, res) => {
+  return res.json(knowledgeBase.listDocuments());
+});
+
+app.get('/api/kb/docs/:id', (req, res) => {
+  const doc = knowledgeBase.getDocument(req.params.id);
+  if (!doc) return res.status(404).json({ ok: false, error: 'Không tìm thấy tài liệu.' });
+  return res.json({ ok: true, doc });
+});
+
+app.post('/api/kb/docs', authManager.requireRole('chairman', 'sales', 'tech', 'finance'), (req, res) => {
+  try {
+    const doc = knowledgeBase.addDocument(req.body || {});
+    return res.json({ ok: true, doc, overview: knowledgeBase.listDocuments() });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err?.message || 'Không lưu được tài liệu tri thức.' });
+  }
+});
+
+app.delete('/api/kb/docs/:id', authManager.requireRole('chairman'), (req, res) => {
+  const ok = knowledgeBase.deleteDocument(req.params.id);
+  return res.json({ ok, overview: knowledgeBase.listDocuments() });
+});
+
+app.post('/api/kb/search', async (req, res) => {
+  try {
+    const query = String(req.body?.query || '').trim();
+    const askAi = Boolean(req.body?.askAi);
+    if (!query) return res.status(400).json({ ok: false, error: 'Vui lòng nhập từ khóa hoặc câu hỏi.' });
+
+    const hits = knowledgeBase.search(query, { topK: Number(req.body?.topK) || 4, minScore: 0.45 });
+    let aiAnswer = null;
+    if (askAi) {
+      const chatRes = await aiBrain.chat({
+        role: '@CEO',
+        roleTitle: 'Trợ lý Tri Thức Nội Bộ',
+        companyName: clawDb.data.companyProfile?.name || 'CLAW3D CORP TOWER',
+        prompt: query,
+      });
+      aiAnswer = {
+        reply: chatRes.reply || 'Đã truy xuất tài liệu liên quan bên dưới.',
+        modelUsed: chatRes.modelUsed || chatRes.providerUsed,
+        citations: chatRes.citations || [],
+      };
+    }
+    return res.json({ ok: true, query, hits, aiAnswer });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Lỗi tìm kiếm kho tri thức.' });
+  }
+});
+
+// ============================================================================
+// DEEP FEATURE 2: MULTI-AGENT AI WORKFLOW ENGINE (n8n-style + 3D Handoff)
+// ============================================================================
+app.get('/api/workflows', (_req, res) => {
+  return res.json(workflowEngine.getOverview());
+});
+
+app.post('/api/workflows', authManager.requireRole('chairman', 'tech', 'sales'), (req, res) => {
+  try {
+    const wf = workflowEngine.createWorkflow(req.body || {});
+    return res.json({ ok: true, workflow: wf, overview: workflowEngine.getOverview() });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err?.message || 'Không tạo được Workflow.' });
+  }
+});
+
+app.post('/api/workflows/:id/toggle', authManager.requireRole('chairman', 'tech', 'sales'), (req, res) => {
+  const wf = workflowEngine.toggleWorkflow(req.params.id, req.body?.enabled);
+  if (!wf) return res.status(404).json({ ok: false, error: 'Không tìm thấy Workflow.' });
+  return res.json({ ok: true, workflow: wf, overview: workflowEngine.getOverview() });
+});
+
+app.delete('/api/workflows/:id', authManager.requireRole('chairman'), (req, res) => {
+  const ok = workflowEngine.deleteWorkflow(req.params.id);
+  return res.json({ ok, overview: workflowEngine.getOverview() });
+});
+
+app.post('/api/workflows/:id/run', async (req, res) => {
+  try {
+    const baseUrl = resolvePublicBaseUrl(req);
+    const run = await workflowEngine.runWorkflowById(req.params.id, {
+      payload: req.body?.payload || {},
+      dryRun: req.body?.dryRun !== false,
+      baseUrl,
+    });
+    return res.json({ ok: true, run, overview: workflowEngine.getOverview() });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Lỗi chạy thử Workflow.' });
+  }
 });
 
 // 5-Service Live Health Check Strip
@@ -1657,9 +1779,26 @@ async function bootstrap() {
     }
   });
 
-  // Pillar 1: Daily Auto-Video Scheduler (checks every minute against configured HH:MM in Vietnam timezone)
+  // Bind live dependencies into Multi-Agent AI Workflow Engine (including 3D WebSocket handoff broadcaster)
+  workflowEngine.bindDependencies({
+    clawDb,
+    zaloDailyBot,
+    buildVietQrUrl,
+    listPresenters,
+    startAutoCreateAiVideoJob,
+    broadcastWsEvent: (evt) => {
+      const serialized = JSON.stringify(evt);
+      wss.clients.forEach((client) => {
+        if (client.readyState === 1) client.send(serialized);
+      });
+    },
+  });
+
+  // Pillar 1 & Deep Feature 2: Daily Auto-Video + Daily Workflow Scheduler (1-minute tick in ICT)
   let lastAutoVideoDateKey = '';
   const autoDailyVideoTimer = setInterval(() => {
+    const baseUrl = resolvePublicBaseUrl(null);
+    workflowEngine.tickDailySchedules(baseUrl);
     const proSt = videoProConfig.getPublicStatus();
     if (!proSt.autoDailyEnabled || !proSt.scheduleTime) return;
     const nowVn = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
@@ -1669,7 +1808,6 @@ async function bootstrap() {
     if (`${hh}:${mm}` === proSt.scheduleTime && lastAutoVideoDateKey !== dayKey) {
       lastAutoVideoDateKey = dayKey;
       try {
-        const baseUrl = resolvePublicBaseUrl(null);
         const started = triggerScheduledPromoVideo(baseUrl);
         console.log(`[AutoVideo Scheduler] Triggered daily promo video: ${started.title} (${started.jobId})`);
       } catch (err) {

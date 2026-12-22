@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Award,
   BatteryCharging,
+  BookOpen,
   Building2,
   Cpu,
   Download,
@@ -47,6 +48,7 @@ import { LowStockQuickBar } from './LowStockQuickBar';
 import { OmnichannelInboxCard } from './OmnichannelInboxCard';
 import { AIBrainConfigPanel } from './AIBrainConfigPanel';
 import { TechCommandCenter } from './TechCommandCenter';
+import { KnowledgeWorkflowTab } from './KnowledgeWorkflowTab';
 import { audioManager } from '../engine/AudioManager';
 import { generateVietQrSvgUrl } from '../utils/productArtwork';
 import {
@@ -63,6 +65,7 @@ const MODULE_OWNERS: Record<BusinessModuleKey, string> = {
   FINANCE: 'T1 (@CFO, @Accountant) + T4 HĐQT (@InvestorRel, @StrategyDir)',
   HR: 'T1 (@HR, @COO) + T2 Học viện (@Trainer, @Mentor_AI)',
   TECH: 'T1 (@CTO, @Dev) + T2 AI Lab (@AI_Lead) + T3 NOC (@CloudArch, @NetSec)',
+  KNOWLEDGE: 'T2 AI Lab (@AI_Lead, @Researcher) + 60 AI Agents RAG & Workflow Engine',
 };
 
 const MODULE_UPPER_SYNC: Record<
@@ -105,6 +108,12 @@ const MODULE_UPPER_SYNC: Record<
     label: 'Bay tới T3 · Cloud NOC',
     colorClass: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40 hover:bg-indigo-500/30',
   },
+  KNOWLEDGE: {
+    floor: 2,
+    zoneId: 'ZONE_AI_LAB',
+    label: 'Bay tới T2 · AI Lab RAG',
+    colorClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40 hover:bg-cyan-500/30',
+  },
 };
 
 const RECRUIT_PRESETS = [
@@ -127,6 +136,7 @@ const MODULES: {
   { key: 'FINANCE', label: '4. Tiền & Báo Cáo', bg: 'bg-pink-500', icon: Wallet },
   { key: 'HR', label: '5. Nhân Sự & Việc', bg: 'bg-violet-500', icon: Building2 },
   { key: 'TECH', label: '6. Kĩ Thuật (Tech)', bg: 'bg-slate-600', icon: Cpu },
+  { key: 'KNOWLEDGE', label: '7. Tri Thức & Tự Động', bg: 'bg-cyan-500', icon: BookOpen },
 ];
 
 const fmtVND = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
@@ -573,8 +583,9 @@ export const BusinessOSModal: React.FC = () => {
 
         {/* Live Sync Bar (Agent-Owned Module Status + Upper Floor Camera Jump + Auto-Work Toggle) */}
         {(() => {
-          const isAutoOn = moduleAutoWork[activeModule];
-          const lastAct = moduleLastAction[activeModule];
+          const syncModuleKey = activeModule === 'KNOWLEDGE' ? 'TECH' : activeModule;
+          const isAutoOn = moduleAutoWork[syncModuleKey];
+          const lastAct = moduleLastAction[syncModuleKey];
           const upperLink = MODULE_UPPER_SYNC[activeModule];
           return (
             <div className="shrink-0 px-5 py-1.5 border-b border-slate-800/80 bg-slate-950/75 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -608,7 +619,7 @@ export const BusinessOSModal: React.FC = () => {
                   {upperLink.label}
                 </button>
                 <button
-                  onClick={() => toggleModuleAutoWork(activeModule)}
+                  onClick={() => toggleModuleAutoWork(syncModuleKey)}
                   className={`px-3 py-1 rounded-lg text-[11px] font-extrabold transition shrink-0 ${
                     isAutoOn
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30'
@@ -2176,6 +2187,7 @@ export const BusinessOSModal: React.FC = () => {
 
           {/* 6. KĨ THUẬT — TECH COMMAND CENTER */}
           {activeModule === 'TECH' && <TechCommandCenter />}
+          {activeModule === 'KNOWLEDGE' && <KnowledgeWorkflowTab />}
         </div>
       </div>
     </div>

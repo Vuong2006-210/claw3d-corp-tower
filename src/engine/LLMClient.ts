@@ -17,6 +17,7 @@ export interface LLMReplyResult {
   modelUsed?: string;
   latencyMs?: number;
   actionHint?: 'CELEBRATE' | 'WORK' | 'PRESENT';
+  citations?: { docTitle: string; category?: string; score?: number }[];
 }
 
 const fmtVND = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
@@ -297,6 +298,7 @@ export async function askAgentLLM(role: AgentRole, userPrompt: string): Promise<
           modelUsed: data.modelUsed,
           latencyMs: data.latencyMs,
           actionHint: 'PRESENT',
+          citations: Array.isArray(data.citations) ? data.citations : undefined,
         };
       }
       if (data?.latencyMs != null) {

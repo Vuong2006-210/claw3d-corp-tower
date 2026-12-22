@@ -1,5 +1,6 @@
 import { OpsMetricsPayload, useBusinessStore } from '../store/businessStore';
 import { useOfficeStore } from '../store/officeStore';
+import { AgentRole } from '../shared/officeData';
 import { BACKEND_ORIGIN, BACKEND_WS_URL } from '../config/api';
 
 const OPS_WS_URL = `${BACKEND_WS_URL}/ws-ops`;
@@ -36,7 +37,29 @@ class OpsSocketClient {
 
       ws.onmessage = (event) => {
         try {
-          const data = JSON.parse(event.data) as OpsMetricsPayload;
+          const raw = JSON.parse(event.data) as Record<string, unknown>;
+          if (raw?.type === 'WORKFLOW_STEP_EVENT') {
+            const office = useOfficeStore.getState();
+            const role = String(raw.role || '@COO') as AgentRole;
+            const wfName = String(raw.workflowName || 'AI Workflow');
+            const detail = String(raw.detail || raw.title || 'Đang thực thi bước tự động');
+            office.pushLocalOfficeChat({
+              category: 'DIALOGUE',
+              sender: role,
+              text: `🔗 [${wfName}] ${detail}`,
+            });
+            office.dispatchAutonomousAction({
+              kind: 'DESK_WORK',
+              agent: role,
+              speech: detail.slice(0, 90),
+              screen: `🔗 ${String(raw.title || 'WORKFLOW').slice(0, 22)}`,
+              animation: 'presenting',
+            });
+            office.addNotification('info', `🔗 Workflow: ${role} — ${String(raw.title || detail).slice(0, 60)}`);
+            return;
+          }
+
+          const data = raw as unknown as OpsMetricsPayload;
           if (data?.type !== 'OPS_METRICS') return;
 
           const biz = useBusinessStore.getState();

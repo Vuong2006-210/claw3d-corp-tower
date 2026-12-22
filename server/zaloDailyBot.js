@@ -4,6 +4,7 @@ import cron from 'node-cron';
 import { renderZaloKpiCardPng } from './zaloReportCard.js';
 import { dataFilePath } from './dataDir.js';
 import { callGeminiProMultimodal, getSharedGeminiKey, getSharedOpenAIKey } from './aiBrain.js';
+import { knowledgeBase } from './knowledgeBase.js';
 
 const BOT_CONFIG_FILE = dataFilePath('zalo_bot_config.json');
 const REPORT_CACHE_FILE = dataFilePath('daily_report_cache.json');
@@ -659,16 +660,17 @@ class ZaloDailyBot {
       (this.runtimeLlmConfig?.provider === 'OPENAI' && this.runtimeLlmConfig?.apiKey) ||
       getSharedOpenAIKey();
 
+    const rag = knowledgeBase.buildRagContext(question, 2);
     const systemPrompt =
       'Bạn là Bot Thảo Nhyw — Trợ lý điều hành AI của CLAW3D CORP TOWER (4 tầng, 60 AI Agents). ' +
-      'Trả lời ngắn gọn, sắc bén bằng tiếng Việt có dấu (tối đa 900 ký tự), dựa hoàn toàn vào dữ liệu thực tế JSON bên dưới.';
+      'Trả lời ngắn gọn, sắc bén bằng tiếng Việt có dấu (tối đa 900 ký tự), dựa hoàn toàn vào dữ liệu thực tế JSON và Kho Tri Thức nội bộ bên dưới (ghi rõ [Nguồn: Tên_File] nếu trích tài liệu).';
 
     if (geminiKey) {
       try {
         const gemRes = await callGeminiProMultimodal({
           parts: [
             {
-              text: `${systemPrompt}\n\nDỮ LIỆU HIỆN TẠI:\n${JSON.stringify(compactContext)}\n\nCÂU HỎI CỦA CHỦ TỊCH: ${question}`,
+              text: `${systemPrompt}\n\n${rag.contextBlock ? rag.contextBlock + '\n\n' : ''}DỮ LIỆU HIỆN TẠI:\n${JSON.stringify(compactContext)}\n\nCÂU HỎI CỦA CHỦ TỊCH: ${question}`,
             },
           ],
           responseMimeType: '',

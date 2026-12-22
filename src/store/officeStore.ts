@@ -31,7 +31,7 @@ export interface AgentVital {
 }
 
 export type CameraMode = 'ORBIT' | 'FOLLOW' | 'TOUR' | 'ZONE' | 'POINT' | 'CHAIRMAN';
-export type BusinessModuleKey = 'SALES' | 'CRM' | 'MARKETING' | 'FINANCE' | 'HR' | 'TECH';
+export type BusinessModuleKey = 'SALES' | 'CRM' | 'MARKETING' | 'FINANCE' | 'HR' | 'TECH' | 'KNOWLEDGE';
 export type WeatherMode = 'SUNNY' | 'RAIN' | 'NEON_NIGHT';
 
 export interface VisitorEntity {

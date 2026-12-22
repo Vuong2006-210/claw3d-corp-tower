@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { dataFilePath } from './dataDir.js';
+import { knowledgeBase } from './knowledgeBase.js';
 
 const AI_CONFIG_FILE = dataFilePath('claw3d_ai_config.json');
 
@@ -332,9 +333,11 @@ class AIBrainManager {
     const baseUrl = String(baseUrlOverride || this.config.baseUrl || DEFAULT_CONFIG.baseUrl).replace(/\/+$/, '');
     const keys = this.resolveKeys(apiKeyOverride, chosen);
 
+    const rag = knowledgeBase.buildRagContext(prompt, 3);
     const systemInstruction = [
       `Bạn là ${role} (${roleTitle}) tại trụ sở 3D ${companyName}.`,
       `Trả lời Chủ tịch (Chairman) bằng tiếng Việt tự nhiên, sắc bén, đi thẳng vào trọng tâm (3-5 câu, có số liệu thật nếu liên quan).`,
+      rag.contextBlock,
       contextSummary ? `DỮ LIỆU DOANH NGHIỆP THỜI GIAN THỰC:\n${contextSummary}` : '',
     ]
       .filter(Boolean)
@@ -442,7 +445,7 @@ class AIBrainManager {
         this.stats.lastModelUsed = result.modelUsed;
         this.stats.lastLatencyMs = latencyMs;
         this.stats.lastConnectedAt = new Date().toISOString();
-        return { ok: true, ...result, latencyMs };
+        return { ok: true, ...result, citations: rag.citations, latencyMs };
       } catch (err) {
         lastError = err?.message || 'LLM error';
       }
@@ -545,6 +548,7 @@ export function getSharedOpenAIKey() {
 
 export async function callGeminiProMultimodal({
   parts,
+  textPrompt,
   responseMimeType = 'application/json',
   temperature = 0.7,
   maxOutputTokens = 2048,
@@ -552,6 +556,13 @@ export async function callGeminiProMultimodal({
 }) {
   const apiKey = getSharedGeminiKey();
   if (!apiKey) return null;
+  const resolvedParts =
+    Array.isArray(parts) && parts.length > 0
+      ? parts
+      : textPrompt
+      ? [{ text: String(textPrompt) }]
+      : [];
+  if (resolvedParts.length === 0) return null;
 
   const cleanPref = preferredModel && !/gemini-2\.(0|5)/i.test(preferredModel) ? preferredModel : '';
   const candidates = cleanPref
@@ -572,7 +583,7 @@ export async function callGeminiProMultimodal({
         },
         signal: AbortSignal.timeout(24000),
         body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
+          contents: [{ role: 'user', parts: resolvedParts }],
           generationConfig: {
             ...(responseMimeType ? { responseMimeType } : {}),
             temperature,

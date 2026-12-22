@@ -165,6 +165,16 @@ export function findPath(start: Vec3, end: Vec3): Vec3[] {
     return routeUpperFloor(start, end, sy);
   }
 
+  // Floor 1 Main Automatic Sliding Lobby Doorway pass-through (X = 0, Z = 20.2)
+  if (end.z > 19.6 && start.z <= 19.6) {
+    const inside = findPath(start, { x: 0, y: 0, z: 17.4 });
+    return [...inside, { x: 0, y: 0, z: 20.2 }, { x: end.x, y: 0, z: end.z }];
+  }
+  if (start.z > 19.6 && end.z <= 19.6) {
+    const inside = findPath({ x: 0, y: 0, z: 17.4 }, end);
+    return [{ x: 0, y: 0, z: 20.2 }, { x: 0, y: 0, z: 17.4 }, ...inside];
+  }
+
   const sRaw = worldToGrid(start.x, start.z);
   const eRaw = worldToGrid(end.x, end.z);
   const s = findNearestWalkable(sRaw.gx, sRaw.gz);

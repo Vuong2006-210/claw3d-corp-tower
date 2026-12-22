@@ -7,6 +7,7 @@ import { AGENTS, FLOOR_HEIGHT, LightingMode, ZONES } from '../shared/officeData'
 import { EXPLODED_FLOOR_GAP, liveAgentPositions, useOfficeStore, WeatherMode } from '../store/officeStore';
 import { useBusinessStore } from '../store/businessStore';
 import { audioManager } from '../engine/AudioManager';
+import { demoDirector } from '../engine/DemoDirector';
 import { OfficeEnvironment } from './OfficeEnvironment';
 import { AgentCharacter } from './AgentCharacter';
 import { ChairmanAvatar } from './ChairmanAvatar';
@@ -210,14 +211,39 @@ const CameraRig: React.FC = () => {
       const z = ZONES[focusZone];
       if (z) {
         const extraY = useOfficeStore.getState().explodedView ? ((z.floor ?? 1) - 1) * EXPLODED_FLOOR_GAP : 0;
-        desiredPos.current.set(z.cameraPos.x, z.cameraPos.y + extraY, z.cameraPos.z);
-        desiredTarget.current.set(z.center.x, (z.center.y ?? 0) + extraY + 0.8, z.center.z);
+        const baseY = (z.center.y ?? 0) + extraY;
+        if (demoDirector.getState().active) {
+          // Cinematic close-up inside the presented room with gentle panoramic sweep
+          const sweep = Math.sin(state.clock.elapsedTime * 0.28) * 0.42;
+          const dist = z.floor && z.floor >= 2 ? 12.2 : 9.4;
+          const elev = z.floor && z.floor >= 2 ? 7.6 : 6.4;
+          desiredPos.current.set(
+            z.center.x + Math.sin(sweep) * dist,
+            baseY + elev,
+            z.center.z + Math.cos(sweep) * dist
+          );
+          desiredTarget.current.set(z.center.x, baseY + 1.1, z.center.z);
+        } else {
+          desiredPos.current.set(z.cameraPos.x, z.cameraPos.y + extraY, z.cameraPos.z);
+          desiredTarget.current.set(z.center.x, baseY + 0.8, z.center.z);
+        }
         camera.position.lerp(desiredPos.current, smoothK);
         controls.target.lerp(desiredTarget.current, smoothK);
       }
     } else if (cameraMode === 'POINT' && focusPoint) {
-      desiredPos.current.set(focusPoint.x, focusPoint.y + 18, focusPoint.z + 28);
-      desiredTarget.current.set(focusPoint.x, focusPoint.y + 0.8, focusPoint.z);
+      if (demoDirector.getState().active && focusPoint.y >= 16) {
+        // Cinematic rooftop sky-deck showcase orbit
+        const t = state.clock.elapsedTime * 0.24;
+        desiredPos.current.set(
+          focusPoint.x + Math.sin(t) * 26,
+          focusPoint.y + 11.5,
+          focusPoint.z + Math.cos(t) * 24
+        );
+        desiredTarget.current.set(focusPoint.x, focusPoint.y + 1.6, focusPoint.z);
+      } else {
+        desiredPos.current.set(focusPoint.x, focusPoint.y + 18, focusPoint.z + 28);
+        desiredTarget.current.set(focusPoint.x, focusPoint.y + 0.8, focusPoint.z);
+      }
       camera.position.lerp(desiredPos.current, smoothK);
       controls.target.lerp(desiredTarget.current, smoothK);
     }

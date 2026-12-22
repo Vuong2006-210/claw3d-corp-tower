@@ -9,6 +9,7 @@ import {
   KanbanTask,
   LightingMode,
   OfficeChatMessage,
+  ZONES,
   ZoneId,
 } from '../shared/officeData';
 import { useBusinessStore } from './businessStore';
@@ -799,7 +800,16 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
       focusPoint: null,
       selectedAgent: null,
     }),
-  setFocusZone: (zone) => set({ cameraMode: 'ZONE', focusZone: zone, followAgent: null, focusPoint: null, nearbyAgent: null, nearbyZone: null }),
+  setFocusZone: (zone) =>
+    set({
+      cameraMode: 'ZONE',
+      focusZone: zone,
+      activeFloor: (ZONES[zone]?.floor ?? 1) as 1 | 2 | 3 | 4,
+      followAgent: null,
+      focusPoint: null,
+      nearbyAgent: null,
+      nearbyZone: null,
+    }),
   setFocusPoint: (pt) => set({ cameraMode: 'POINT', focusPoint: pt, focusZone: null, followAgent: null }),
   setProximityState: (nearbyAgent, nearbyZone, nearbyGreeting) =>
     set((s) =>

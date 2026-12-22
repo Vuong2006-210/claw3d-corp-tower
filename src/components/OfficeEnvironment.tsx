@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { AGENTS, OFFICE_WALLS, ZONES } from '../shared/officeData';
-import { useOfficeStore } from '../store/officeStore';
+import { liveAgentPositions, useOfficeStore } from '../store/officeStore';
 import { useBusinessStore } from '../store/businessStore';
 import { getOfficeTextures } from '../utils/textures';
 import { liveVisitorPositions } from './VisitorSystem';
@@ -405,31 +405,32 @@ const RainWeather3D: React.FC<{ active: boolean }> = ({ active }) => {
 const SlidingGlassDoor: React.FC<{ position: [number, number, number] }> = ({ position }) => {
   const leftPanelRef = useRef<THREE.Group>(null);
   const rightPanelRef = useRef<THREE.Group>(null);
+  const sensorMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const openAmtRef = useRef(0);
 
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
-    const st = useOfficeStore.getState();
-    const [dx, , dz] = position;
+    const [dx, dy, dz] = position;
     let someoneNear = false;
 
-    // Check 15 agents
-    for (const a of Object.values(st.agents)) {
-      if (Math.hypot(a.position.x - dx, a.position.z - dz) < 3.5) {
+    // 1. Check real-time frame positions of all 60 agents on the SAME floor
+    for (const a of liveAgentPositions.values()) {
+      if (Math.abs((a.position.y ?? 0) - dy) < 1.6 && Math.hypot(a.position.x - dx, a.position.z - dz) < 3.4) {
         someoneNear = true;
         break;
       }
     }
-    // Check Chairman walking
-    if (!someoneNear && st.cameraMode === 'CHAIRMAN') {
-      if (Math.hypot(st.chairmanPos.x - dx, st.chairmanPos.z - dz) < 3.5) {
+    // 2. Check Chairman walking on Floor 1
+    if (!someoneNear && dy < 1.5) {
+      const st = useOfficeStore.getState();
+      if (st.cameraMode === 'CHAIRMAN' && Math.hypot(st.chairmanPos.x - dx, st.chairmanPos.z - dz) < 3.4) {
         someoneNear = true;
       }
     }
-    // Check 3D Visitors (Customers & Shippers)
-    if (!someoneNear) {
+    // 3. Check 3D Visitors (Customers & Shippers) on Floor 1
+    if (!someoneNear && dy < 1.5) {
       for (const v of liveVisitorPositions.values()) {
-        if (Math.hypot(v.x - dx, v.z - dz) < 3.5) {
+        if (Math.hypot(v.x - dx, v.z - dz) < 3.4) {
           someoneNear = true;
           break;
         }
@@ -437,10 +438,14 @@ const SlidingGlassDoor: React.FC<{ position: [number, number, number] }> = ({ po
     }
 
     const targetOpen = someoneNear ? 1 : 0;
-    openAmtRef.current = THREE.MathUtils.lerp(openAmtRef.current, targetOpen, dt * 7);
-    const offset = 0.85 + openAmtRef.current * 0.78;
+    openAmtRef.current = THREE.MathUtils.lerp(openAmtRef.current, targetOpen, 1 - Math.exp(-7.5 * dt));
+    // Closes tightly at 0.54 (meeting cleanly at center), glides wide open to 1.48 when triggered
+    const offset = 0.54 + openAmtRef.current * 0.94;
     if (leftPanelRef.current) leftPanelRef.current.position.x = -offset;
     if (rightPanelRef.current) rightPanelRef.current.position.x = offset;
+    if (sensorMatRef.current) {
+      sensorMatRef.current.color.set(openAmtRef.current > 0.15 ? '#22c55e' : '#f59e0b');
+    }
   });
 
   return (
@@ -449,7 +454,12 @@ const SlidingGlassDoor: React.FC<{ position: [number, number, number] }> = ({ po
         <boxGeometry args={[3.6, 0.12, 0.16]} />
         <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.2} />
       </mesh>
-      <group ref={leftPanelRef} position={[-0.85, 1.25, 0]}>
+      {/* Active Motion Sensor LED */}
+      <mesh position={[0, 2.55, 0.095]}>
+        <boxGeometry args={[0.42, 0.045, 0.03]} />
+        <meshBasicMaterial ref={sensorMatRef} color="#f59e0b" toneMapped={false} />
+      </mesh>
+      <group ref={leftPanelRef} position={[-0.54, 1.25, 0]}>
         <mesh>
           <boxGeometry args={[1.05, 2.46, 0.06]} />
           <meshStandardMaterial

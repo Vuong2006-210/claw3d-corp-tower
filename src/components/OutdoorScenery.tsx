@@ -2,11 +2,144 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LightingMode } from '../shared/officeData';
-import { useOfficeStore } from '../store/officeStore';
+import { liveAgentPositions, useOfficeStore } from '../store/officeStore';
+import { liveVisitorPositions } from './VisitorSystem';
 import { OfficeTextures } from '../utils/textures';
 import { OutdoorHighTech } from './OutdoorHighTech';
 import { OutdoorLivingWorld } from './OutdoorLivingWorld';
 import { LandscapeUpgrades } from './LandscapeUpgrades';
+
+// Motion-Sensor Automatic Double Sliding Glass Lobby Entrance Doors (opens smoothly for Visitors, Staff & Chairman!)
+const GrandLobbyAutoDoor: React.FC = () => {
+  const leftDoorRef = useRef<THREE.Group>(null);
+  const rightDoorRef = useRef<THREE.Group>(null);
+  const sensorMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const openAmtRef = useRef(0);
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    const doorZ = 20.2;
+    let someoneNear = false;
+
+    // 1. Check 3D Visitors (VIP Customers & Shippers entering/exiting Main Lobby)
+    for (const v of liveVisitorPositions.values()) {
+      if (Math.abs(v.x) < 4.6 && Math.abs(v.z - doorZ) < 4.6) {
+        someoneNear = true;
+        break;
+      }
+    }
+    // 2. Check Floor-1 AI Staff walking near/through the Lobby Entrance
+    if (!someoneNear) {
+      for (const ag of liveAgentPositions.values()) {
+        if (Math.abs(ag.position.y ?? 0) < 1.6 && Math.abs(ag.position.x) < 4.6 && Math.abs(ag.position.z - doorZ) < 4.4) {
+          someoneNear = true;
+          break;
+        }
+      }
+    }
+    // 3. Check Chairman walking in 1st/3rd person mode
+    if (!someoneNear) {
+      const st = useOfficeStore.getState();
+      if (st.cameraMode === 'CHAIRMAN' && Math.abs(st.chairmanPos.x) < 4.6 && Math.abs(st.chairmanPos.z - doorZ) < 4.4) {
+        someoneNear = true;
+      }
+    }
+
+    const targetOpen = someoneNear ? 1 : 0;
+    openAmtRef.current = THREE.MathUtils.lerp(openAmtRef.current, targetOpen, 1 - Math.exp(-7.2 * dt));
+    const slideOffset = 1.62 + openAmtRef.current * 1.48;
+    if (leftDoorRef.current) leftDoorRef.current.position.x = -slideOffset;
+    if (rightDoorRef.current) rightDoorRef.current.position.x = slideOffset;
+    if (sensorMatRef.current) {
+      sensorMatRef.current.color.set(openAmtRef.current > 0.12 ? '#22c55e' : '#f59e0b');
+    }
+  });
+
+  return (
+    <group position={[0, 0, 0.18]}>
+      {/* Dark Titanium Architectural Outer Portal Frame (Left, Right, Top Header — Open Pass-Through Center!) */}
+      <mesh position={[-3.55, 1.75, 0]}>
+        <boxGeometry args={[0.32, 3.5, 0.28]} />
+        <meshStandardMaterial color="#0f172a" metalness={0.78} roughness={0.22} />
+      </mesh>
+      <mesh position={[3.55, 1.75, 0]}>
+        <boxGeometry args={[0.32, 3.5, 0.28]} />
+        <meshStandardMaterial color="#0f172a" metalness={0.78} roughness={0.22} />
+      </mesh>
+      <mesh position={[0, 3.36, 0]}>
+        <boxGeometry args={[7.42, 0.34, 0.3]} />
+        <meshStandardMaterial color="#0f172a" metalness={0.78} roughness={0.22} />
+      </mesh>
+      {/* Glowing Gold Framing Strip + Active Motion Sensor Indicator Light */}
+      <mesh position={[0, 3.52, 0.14]}>
+        <boxGeometry args={[7.1, 0.08, 0.06]} />
+        <meshBasicMaterial color="#fbbf24" toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 3.24, 0.17]}>
+        <boxGeometry args={[0.85, 0.09, 0.07]} />
+        <meshBasicMaterial ref={sensorMatRef} color="#f59e0b" toneMapped={false} />
+      </mesh>
+
+      {/* Left Automatic Sliding Glass Leaf */}
+      <group ref={leftDoorRef} position={[-1.62, 1.58, 0.04]}>
+        <mesh>
+          <boxGeometry args={[3.18, 3.12, 0.08]} />
+          <meshStandardMaterial color="#7dd3fc" transparent opacity={0.34} depthWrite={false} roughness={0.08} metalness={0.2} />
+        </mesh>
+        {/* Top/Bottom/Inner Brushed Aluminum Frame Trim */}
+        <mesh position={[0, 1.54, 0]}>
+          <boxGeometry args={[3.2, 0.08, 0.1]} />
+          <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.22} />
+        </mesh>
+        <mesh position={[0, -1.54, 0]}>
+          <boxGeometry args={[3.2, 0.1, 0.1]} />
+          <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.22} />
+        </mesh>
+        <mesh position={[1.56, 0, 0]}>
+          <boxGeometry args={[0.07, 3.12, 0.1]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.18} />
+        </mesh>
+        {/* Safety Frosted Decals + Vertical Chrome Push Handle */}
+        <mesh position={[0, 0.05, 0.05]}>
+          <boxGeometry args={[2.9, 0.06, 0.01]} />
+          <meshBasicMaterial color="#e0f2fe" transparent opacity={0.75} />
+        </mesh>
+        <mesh position={[1.32, -0.05, 0.09]}>
+          <cylinderGeometry args={[0.025, 0.025, 0.92, 8]} />
+          <meshStandardMaterial color="#f8fafc" metalness={0.92} roughness={0.14} />
+        </mesh>
+      </group>
+
+      {/* Right Automatic Sliding Glass Leaf */}
+      <group ref={rightDoorRef} position={[1.62, 1.58, 0.04]}>
+        <mesh>
+          <boxGeometry args={[3.18, 3.12, 0.08]} />
+          <meshStandardMaterial color="#7dd3fc" transparent opacity={0.34} depthWrite={false} roughness={0.08} metalness={0.2} />
+        </mesh>
+        <mesh position={[0, 1.54, 0]}>
+          <boxGeometry args={[3.2, 0.08, 0.1]} />
+          <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.22} />
+        </mesh>
+        <mesh position={[0, -1.54, 0]}>
+          <boxGeometry args={[3.2, 0.1, 0.1]} />
+          <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.22} />
+        </mesh>
+        <mesh position={[-1.56, 0, 0]}>
+          <boxGeometry args={[0.07, 3.12, 0.1]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.18} />
+        </mesh>
+        <mesh position={[0, 0.05, 0.05]}>
+          <boxGeometry args={[2.9, 0.06, 0.01]} />
+          <meshBasicMaterial color="#e0f2fe" transparent opacity={0.75} />
+        </mesh>
+        <mesh position={[-1.32, -0.05, 0.09]}>
+          <cylinderGeometry args={[0.025, 0.025, 0.92, 8]} />
+          <meshStandardMaterial color="#f8fafc" metalness={0.92} roughness={0.14} />
+        </mesh>
+      </group>
+    </group>
+  );
+};
 
 // Expanded 360-degree Metropolis Skyline Ring pushed further back (±82..135) so HQ sits in a vast open Tech Park
 const SKYSCRAPERS = [
@@ -406,19 +539,8 @@ export const OutdoorScenery: React.FC<OutdoorSceneryProps> = React.memo(({ textu
             </mesh>
           </group>
         ))}
-        {/* Grand Double Automatic Glass Lobby Entrance Portal & Glowing Framing Arch */}
-        <mesh position={[0, 1.75, 0.15]}>
-          <boxGeometry args={[7.4, 3.5, 0.22]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.75} roughness={0.25} />
-        </mesh>
-        <mesh position={[0, 1.65, 0.22]}>
-          <boxGeometry args={[6.6, 3.1, 0.16]} />
-          <meshStandardMaterial color="#7dd3fc" transparent opacity={0.34} depthWrite={false} roughness={0.1} />
-        </mesh>
-        <mesh position={[0, 3.35, 0.3]}>
-          <boxGeometry args={[7.1, 0.12, 0.08]} />
-          <meshBasicMaterial color="#fbbf24" toneMapped={false} />
-        </mesh>
+        {/* Grand Double Automatic Motion-Sensor Sliding Glass Lobby Doors */}
+        <GrandLobbyAutoDoor />
         {/* 2 Sculpted Granite Entrance Planter Boxes flanking the Lobby Doors */}
         {[-5.4, 5.4].map((px, pi) => (
           <group key={`ent-planter-${pi}`} position={[px, -0.1, 1.0]}>

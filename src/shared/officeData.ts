@@ -469,9 +469,10 @@ export const ZONES: Record<ZoneId, ZoneDefinition> = {
 
 // Perimeter glass walls & internal partitions with doorway openings along central corridor (Z = -3.5 to +3.5)
 export const OFFICE_WALLS: WallSegment[] = [
-  // Floor-to-ceiling perimeter glass walls
+  // Floor-to-ceiling perimeter glass walls (South facade split cleanly at X = -3.5..+3.5 for Automatic Sliding Lobby Doors!)
   { x: 0, z: -20.2, w: 64.4, d: 0.3, h: 3.6, isGlass: true },
-  { x: 0, z: 20.2, w: 64.4, d: 0.3, h: 3.6, isGlass: true },
+  { x: -17.85, z: 20.2, w: 28.7, d: 0.3, h: 3.6, isGlass: true },
+  { x: 17.85, z: 20.2, w: 28.7, d: 0.3, h: 3.6, isGlass: true },
   { x: -32.2, z: 0, w: 0.3, d: 40.4, h: 3.6, isGlass: true },
   { x: 32.2, z: 0, w: 0.3, d: 40.4, h: 3.6, isGlass: true },
 

@@ -1,8 +1,11 @@
 import {
   AGENTS,
+  AgentAnimation,
   AgentRole,
+  FLOOR_HEIGHT,
   STUDIO_SPOT,
   WAREHOUSE_SPOTS,
+  ZoneId,
 } from '../shared/officeData';
 import { useBusinessStore } from '../store/businessStore';
 import { useOfficeStore } from '../store/officeStore';
@@ -29,6 +32,47 @@ const LUNCH_BANTER = [
   'Video Marketing sáng nay kéo nhiều khách hỏi quá!',
   'Uống ly cà phê đá rồi chiều chạy nốt Sprint nhé!',
   'Ngắm hồ cá Koi ở Sky Garden thư giãn thật sự.',
+];
+
+interface RoamDestination {
+  x: number;
+  y: number;
+  z: number;
+  zone: ZoneId;
+  location: string;
+  animation: AgentAnimation;
+  speech: string;
+  screen: string;
+}
+
+// 20 company-wide roaming destinations across all 4 floors, Main Lobby Automatic Doors & Luxury Rooftop Sky-Deck
+const COMPANY_ROAM_DESTINATIONS: RoamDestination[] = [
+  // Floor 1 — Main Lobby & Sliding Doors (walk right through the automatic glass entrance!)
+  { x: 0, y: 0, z: 22.8, zone: 'ZONE_CRM', location: 'MAIN_LOBBY_PLAZA', animation: 'thinking', speech: 'Ra trước cửa kính sảnh chính hóng gió & đón khách VIP!', screen: 'Đi dạo Sảnh chính' },
+  { x: 0.8, y: 0, z: 16.8, zone: 'ZONE_CRM', location: 'LOBBY_RECEPTION', animation: 'talking', speech: 'Ghé sảnh lễ tân kiểm tra lịch khách hàng ghé công ty!', screen: 'Giao lưu Sảnh Lễ tân' },
+  // Floor 1 — All Departments & Sky Garden
+  { x: 21.5, y: 0, z: -13.2, zone: 'ZONE_GARDEN', location: 'PANTRY_ESPRESSO', animation: 'drinking_coffee', speech: 'Đang rảnh, ra Pantry pha ly Espresso thơm phức!', screen: 'Giải lao Pantry' },
+  { x: 26.5, y: 0, z: -6.5, zone: 'ZONE_GARDEN', location: 'SKY_GARDEN_KOI', animation: 'drinking_coffee', speech: 'Ra Sân Vườn ngắm hồ cá Koi cho tỉnh táo!', screen: 'Thư giãn Sân Vườn' },
+  { x: -8.0, y: 0, z: -8.5, zone: 'ZONE_MEETING', location: 'HOLOGRAM_HALL', animation: 'thinking', speech: 'Ghé Phòng Họp Trung Tâm xem biểu đồ Hologram mới!', screen: 'Tham quan Phòng Họp' },
+  { x: 8.5, y: 0, z: -8.2, zone: 'ZONE_MARKETING', location: 'MARKETING_STUDIO', animation: 'talking', speech: 'Sang Phòng Marketing xem team dựng Video AI thế nào rồi!', screen: 'Ghé thăm Marketing' },
+  { x: -8.0, y: 0, z: 8.2, zone: 'ZONE_SALES', location: 'SALES_FLOOR', animation: 'talking', speech: 'Qua Phòng Bán Hàng xem hôm nay nổ bao nhiêu đơn VIP!', screen: 'Giao lưu Team Sales' },
+  { x: -22.5, y: 0, z: 8.2, zone: 'ZONE_TECH', location: 'TECH_SERVER_LAB', animation: 'pointing_screen', speech: 'Sang Phòng Kỹ Thuật kiểm tra hệ thống cùng anh em Dev!', screen: 'Ghé thăm Phòng Tech' },
+  { x: 18.0, y: 0, z: 8.2, zone: 'ZONE_FINANCE', location: 'FINANCE_DESK', animation: 'talking', speech: 'Ghé Phòng Tài Chính cập nhật nhanh chỉ số doanh thu!', screen: 'Trao đổi Tài Chính' },
+  { x: 27.5, y: 0, z: 8.2, zone: 'ZONE_HR', location: 'HR_LOUNGE', animation: 'talking', speech: 'Qua Phòng Nhân Sự chào hỏi mọi người chút!', screen: 'Giao lưu Nhân Sự' },
+  // Floor 2 — AI Lab & Academy
+  { x: -16.5, y: FLOOR_HEIGHT * 1, z: -8.5, zone: 'ZONE_AI_LAB', location: 'T2_AI_CORE', animation: 'pointing_screen', speech: 'Lên Tầng 2 AI Lab xem cánh tay robot & mô hình AI mới!', screen: 'Tham quan T2 AI Lab' },
+  { x: 16.5, y: FLOOR_HEIGHT * 1, z: 8.5, zone: 'ZONE_ACADEMY', location: 'T2_ACADEMY_LOUNGE', animation: 'talking', speech: 'Lên Học viện Tầng 2 giao lưu chia sẻ kinh nghiệm!', screen: 'Giao lưu T2 Học viện' },
+  // Floor 3 — Cloud NOC & Media Hub
+  { x: -16.5, y: FLOOR_HEIGHT * 2, z: -7.5, zone: 'ZONE_CLOUD_NOC', location: 'T3_CLOUD_WALL', animation: 'thinking', speech: 'Lên Tầng 3 Cloud NOC ngắm bức tường màn hình giám sát 24/7!', screen: 'Tham quan T3 Cloud NOC' },
+  { x: 16.5, y: FLOOR_HEIGHT * 2, z: -7.5, zone: 'ZONE_MEDIA_HUB', location: 'T3_LIVESTREAM_STAGE', animation: 'celebrate', speech: 'Lên Tầng 3 Media Hub xem trường quay Livestream cực cháy!', screen: 'Ghé thăm T3 Media Hub' },
+  // Floor 4 — Boardroom & Sky VIP
+  { x: -16.5, y: FLOOR_HEIGHT * 3, z: -7.5, zone: 'ZONE_BOARDROOM', location: 'T4_BOARD_LOUNGE', animation: 'thinking', speech: 'Lên Tầng 4 Hội đồng Quản trị ngắm tầm nhìn toàn thành phố!', screen: 'Tham quan T4 HĐQT' },
+  { x: 16.5, y: FLOOR_HEIGHT * 3, z: 8.5, zone: 'ZONE_SKY_VIP', location: 'T4_SKY_VIP_BAR', animation: 'drinking_coffee', speech: 'Lên Sky VIP Lounge Tầng 4 thưởng trà & ngắm cảnh!', screen: 'Thư giãn T4 Sky VIP' },
+  // Rooftop Sky-Deck (Y = 17.6)
+  { x: 0, y: FLOOR_HEIGHT * 4, z: -7.5, zone: 'ZONE_SKY_VIP', location: 'ROOFTOP_OBSERVATORY', animation: 'thinking', speech: 'Lên Tầng Thượng ngắm Đài Quan Sát quả cầu Hologram!', screen: 'Tầng Thượng · Đài Quan Sát' },
+  { x: -12.5, y: FLOOR_HEIGHT * 4, z: 11.8, zone: 'ZONE_GARDEN', location: 'ROOFTOP_INFINITY_POOL', animation: 'drinking_coffee', speech: 'Lên Hồ bơi Vô cực & chòi Cabana Tầng Thượng thư giãn!', screen: 'Tầng Thượng · Hồ Bơi VIP' },
+  { x: 15.8, y: FLOOR_HEIGHT * 4, z: 10.2, zone: 'ZONE_GARDEN', location: 'ROOFTOP_SKY_BAR', animation: 'drinking_coffee', speech: 'Lên Sky Bar Pergola Tầng Thượng làm ly cà phê chill!', screen: 'Tầng Thượng · Sky Bar' },
+  { x: -11.5, y: FLOOR_HEIGHT * 4, z: -4.5, zone: 'ZONE_SKY_VIP', location: 'ROOFTOP_HELIPAD', animation: 'pointing_screen', speech: 'Lên Sân Đáp Tầng Thượng xem trực thăng VIP CLAW3D!', screen: 'Tầng Thượng · Sân Trực Thăng' },
 ];
 
 export class DialogueHistoryBuffer {
@@ -835,13 +879,13 @@ export class AutonomousEngine {
       this.didAttendanceForClock = true;
       useBusinessStore.getState().recordDailyAttendance();
       this.setCooldown('@HR', 24000);
-      office.recordAgentAction('@HR', 'Tự động chấm công đầu ngày cho 15/15 nhân sự');
-      office.addNotification('info', '🕘 09:00 Check-in: @HR đã chấm công đầu ngày cho toàn công ty 3D!');
+      office.recordAgentAction('@HR', `Tự động chấm công đầu ngày cho ${ALL_ROLES.length}/${ALL_ROLES.length} nhân sự`);
+      office.addNotification('info', `🕘 09:00 Check-in: @HR đã chấm công đầu ngày cho toàn công ty 3D (${ALL_ROLES.length} nhân sự)!`);
       office.dispatchAutonomousAction({
         kind: 'DESK_WORK',
         agent: '@HR',
-        speech: 'Đã chấm công sáng cho 15/15 nhân sự!',
-        screen: 'Chấm công 09:00: 15/15 Có mặt',
+        speech: `Đã chấm công sáng cho ${ALL_ROLES.length}/${ALL_ROLES.length} nhân sự!`,
+        screen: `Chấm công 09:00: ${ALL_ROLES.length}/${ALL_ROLES.length} Có mặt`,
       });
       return;
     }
@@ -887,7 +931,13 @@ export class AutonomousEngine {
       return;
     }
 
-    const canWalk = this.countActiveWalkers() < 5;
+    const maxWalkers = 14;
+    const canWalk = this.countActiveWalkers() < maxWalkers;
+
+    // 4.5 Free Company-Wide Roaming: idle staff freely walk across all 4 floors, Lobby Doors & Rooftop!
+    if (canWalk && Math.random() < 0.72) {
+      this.dispatchIdleRoamers(now, maxWalkers);
+    }
 
     // 5. Energy Guardrail: Any tired agent (< 30% energy) automatically takes a coffee break!
     if (canWalk) {
@@ -926,6 +976,58 @@ export class AutonomousEngine {
         return;
       }
     }
+  }
+
+  private dispatchIdleRoamers(now: number, maxWalkers: number): number {
+    const office = useOfficeStore.getState();
+    const biz = useBusinessStore.getState();
+    let activeWalkers = this.countActiveWalkers();
+    if (activeWalkers >= maxWalkers) return 0;
+
+    // Pick up to 2 idle/free agents per tick to freely stroll anywhere across all 4 floors + lobby + rooftop
+    const candidates = ALL_ROLES.filter((role) => {
+      if (biz.dismissedRoles.includes(role)) return false;
+      if (!this.isAgentReady(role, now)) return false;
+      const ag = office.agents[role];
+      if (!ag) return false;
+      return ag.status === 'WORKING' || ag.status === 'IDLE_LOUNGE';
+    });
+    if (candidates.length === 0) return 0;
+
+    const toSend = Math.min(2, maxWalkers - activeWalkers, candidates.length);
+    let sent = 0;
+    for (let i = 0; i < toSend; i++) {
+      const pickIdx = Math.floor(Math.random() * candidates.length);
+      const role = candidates.splice(pickIdx, 1)[0];
+      const def = AGENTS.find((a) => a.id === role);
+      const curZone = office.agents[role]?.zone ?? def?.zone;
+
+      // Prefer a different room/floor so staff genuinely explore the whole company!
+      const diffSpots = COMPANY_ROAM_DESTINATIONS.filter((d) => d.zone !== curZone);
+      const pool = diffSpots.length > 0 ? diffSpots : COMPANY_ROAM_DESTINATIONS;
+      const dest = pool[Math.floor(Math.random() * pool.length)];
+
+      // Slight personal jitter so 2 roamers never stand on the exact same pixel
+      const jx = (Math.random() - 0.5) * 1.8;
+      const jz = (Math.random() - 0.5) * 1.6;
+      this.setCooldown(role, 18000 + Math.floor(Math.random() * 10000));
+      office.recordAgentAction(role, `Tranh thủ rảnh đi dạo khám phá: ${dest.screen}`);
+      office.dispatchAutonomousAction({
+        kind: 'WALK_TO_ZONE',
+        agent: role,
+        zone: dest.zone,
+        location: dest.location,
+        targetPos: { x: dest.x + jx, y: dest.y, z: dest.z + jz },
+        status: 'IDLE_LOUNGE',
+        animation: dest.animation,
+        speech: dest.speech,
+        screen: dest.screen,
+        stayMs: 9000 + Math.floor(Math.random() * 6000),
+      });
+      activeWalkers++;
+      sent++;
+    }
+    return sent;
   }
 
   private runSecretaryEodReport() {
@@ -2117,39 +2219,26 @@ export class AutonomousEngine {
         break;
     }
 
-    const agentFloor = AGENTS.find((a) => a.id === role)?.floor ?? 1;
-    if (canWalk && Math.random() < 0.24) {
-      this.setCooldown(role, 22000);
-      const roll = Math.random();
-      if (roll < 0.45) {
-        // Ride Panoramic Elevator up to the Luxury Rooftop Sky Lounge & Pool Terrace (Y = 17.6)!
-        const roofSpots = [
-          { x: 15.5, y: 17.6, z: 9.2, label: 'Lên Tầng thượng Sky Cafe uống cà phê & ngắm toàn cảnh!' },
-          { x: 18.2, y: 17.6, z: -8.5, label: 'Lên Tầng thượng sưởi ấm bên hố lửa Sky Lounge!' },
-          { x: -13.5, y: 17.6, z: 11.8, label: 'Thư giãn bên Hồ bơi Vô cực Tầng thượng!' },
-        ];
-        const rs = roofSpots[Math.floor(Math.random() * roofSpots.length)];
-        office.recordAgentAction(role, `Đi thang máy kính lên Tầng thượng thư giãn`);
-        office.dispatchAutonomousAction({
-          kind: 'WALK_TO_ZONE',
-          agent: role,
-          zone: agentFloor === 4 ? 'ZONE_SKY_VIP' : 'ZONE_GARDEN',
-          location: 'ROOFTOP_SKY_DECK',
-          targetPos: { x: rs.x, y: rs.y, z: rs.z },
-          status: 'IDLE_LOUNGE',
-          animation: 'drinking_coffee',
-          speech: rs.label,
-          screen: 'Rooftop Sky Deck · Break',
-          stayMs: 11000,
-        });
-      } else {
-        // Flexibly ride Panoramic Elevator to T1 Sky Garden from ANY floor (T1..T4)!
-        office.recordAgentAction(role, `Đi thang máy ra khu Sky Garden giải lao & giao lưu`);
-        office.dispatchAutonomousAction({
-          kind: 'GARDEN_BREAK',
-          agent: role,
-        });
-      }
+    if (canWalk && Math.random() < 0.45) {
+      this.setCooldown(role, 20000);
+      const curZone = office.agents[role]?.zone;
+      const diffSpots = COMPANY_ROAM_DESTINATIONS.filter((d) => d.zone !== curZone);
+      const dest = (diffSpots.length > 0 ? diffSpots : COMPANY_ROAM_DESTINATIONS)[
+        Math.floor(Math.random() * (diffSpots.length || COMPANY_ROAM_DESTINATIONS.length))
+      ];
+      office.recordAgentAction(role, `Rảnh việc — đi dạo sang ${dest.screen}`);
+      office.dispatchAutonomousAction({
+        kind: 'WALK_TO_ZONE',
+        agent: role,
+        zone: dest.zone,
+        location: dest.location,
+        targetPos: { x: dest.x + (Math.random() - 0.5) * 1.4, y: dest.y, z: dest.z + (Math.random() - 0.5) * 1.4 },
+        status: 'IDLE_LOUNGE',
+        animation: dest.animation,
+        speech: dest.speech,
+        screen: dest.screen,
+        stayMs: 10000,
+      });
       return true;
     }
 

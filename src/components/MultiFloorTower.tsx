@@ -81,6 +81,74 @@ const UPPER_FLOOR_WALLS: { x: number; z: number; w: number; d: number; h: number
   { x: 3.2, z: 11.35, w: 0.22, d: 15.7, h: 3.0 },
 ];
 
+// Motion-Sensor Automatic Sliding Glass Door for Upper Floors (T2, T3, T4)
+const UpperFloorSlidingDoor: React.FC<{ x: number; z: number; floorY: number }> = React.memo(({ x, z, floorY }) => {
+  const leftRef = useRef<THREE.Group>(null);
+  const rightRef = useRef<THREE.Group>(null);
+  const ledRef = useRef<THREE.MeshBasicMaterial>(null);
+  const openAmtRef = useRef(0);
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    let someoneNear = false;
+    for (const a of liveAgentPositions.values()) {
+      if (Math.abs((a.position.y ?? 0) - floorY) < 1.6 && Math.hypot(a.position.x - x, a.position.z - z) < 3.4) {
+        someoneNear = true;
+        break;
+      }
+    }
+    const targetOpen = someoneNear ? 1 : 0;
+    openAmtRef.current = THREE.MathUtils.lerp(openAmtRef.current, targetOpen, 1 - Math.exp(-7.5 * dt));
+    const offset = 0.48 + openAmtRef.current * 0.94;
+    if (leftRef.current) leftRef.current.position.x = -offset;
+    if (rightRef.current) rightRef.current.position.x = offset;
+    if (ledRef.current) {
+      ledRef.current.color.set(openAmtRef.current > 0.15 ? '#22c55e' : '#f59e0b');
+    }
+  });
+
+  return (
+    <group position={[x, 0, z]}>
+      {/* Brushed Metal Sliding Track Header + Sensor LED */}
+      <mesh position={[0, 2.58, 0]}>
+        <boxGeometry args={[3.6, 0.12, 0.18]} />
+        <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.2} />
+      </mesh>
+      <mesh position={[0, 2.58, 0.1]}>
+        <boxGeometry args={[0.42, 0.045, 0.03]} />
+        <meshBasicMaterial ref={ledRef} color="#f59e0b" toneMapped={false} />
+      </mesh>
+      {/* Top Transom Glass above Doorway */}
+      <mesh position={[0, 2.82, 0]}>
+        <boxGeometry args={[3.5, 0.36, 0.12]} />
+        <meshStandardMaterial color="#bae6fd" transparent opacity={0.22} depthWrite={false} roughness={0.12} />
+      </mesh>
+      {/* Left Automatic Sliding Leaf */}
+      <group ref={leftRef} position={[-0.48, 1.26, 0]}>
+        <mesh>
+          <boxGeometry args={[0.92, 2.48, 0.06]} />
+          <meshStandardMaterial color="#bae6fd" transparent opacity={0.34} depthWrite={false} roughness={0.12} metalness={0.15} />
+        </mesh>
+        <mesh position={[0.34, -0.05, 0.05]}>
+          <cylinderGeometry args={[0.02, 0.02, 0.55, 6]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.15} />
+        </mesh>
+      </group>
+      {/* Right Automatic Sliding Leaf */}
+      <group ref={rightRef} position={[0.48, 1.26, 0]}>
+        <mesh>
+          <boxGeometry args={[0.92, 2.48, 0.06]} />
+          <meshStandardMaterial color="#bae6fd" transparent opacity={0.34} depthWrite={false} roughness={0.12} metalness={0.15} />
+        </mesh>
+        <mesh position={[-0.34, -0.05, 0.05]}>
+          <cylinderGeometry args={[0.02, 0.02, 0.55, 6]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.15} />
+        </mesh>
+      </group>
+    </group>
+  );
+});
+
 const UPPER_FLOOR_DOORS: [number, number][] = [
   [-17.4, -3.5],
   [17.4, -3.5],
@@ -1015,40 +1083,9 @@ export const MultiFloorTower: React.FC<MultiFloorTowerProps> = React.memo(
                 </mesh>
               ))}
 
-              {/* 4 Architectural Sliding Glass Doors at Room Corridor Entrances (matching Floor 1 SlidingGlassDoor) */}
+              {/* 4 Automatic Motion-Sensor Sliding Glass Doors at Room Corridor Entrances */}
               {UPPER_FLOOR_DOORS.map(([dx, dz], di) => (
-                <group key={`fl-door-${fl.floor}-${di}`} position={[dx, 0, dz]}>
-                  {/* Brushed Metal Sliding Track Header */}
-                  <mesh position={[0, 2.58, 0]}>
-                    <boxGeometry args={[3.6, 0.12, 0.18]} />
-                    <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.2} />
-                  </mesh>
-                  {/* Top Transom Glass above Doorway */}
-                  <mesh position={[0, 2.82, 0]}>
-                    <boxGeometry args={[3.5, 0.36, 0.12]} />
-                    <meshStandardMaterial color="#bae6fd" transparent opacity={0.22} depthWrite={false} roughness={0.12} />
-                  </mesh>
-                  {/* Left & Right Sliding Glass Door Panels (Open Position with Chrome Handles) */}
-                  {[-1.38, 1.38].map((px, pi) => (
-                    <group key={`dp-${pi}`} position={[px, 1.26, 0]}>
-                      <mesh>
-                        <boxGeometry args={[0.88, 2.48, 0.06]} />
-                        <meshStandardMaterial
-                          color="#bae6fd"
-                          transparent
-                          opacity={0.34}
-                          depthWrite={false}
-                          roughness={0.12}
-                          metalness={0.15}
-                        />
-                      </mesh>
-                      <mesh position={[pi === 0 ? 0.32 : -0.32, -0.05, 0.05]}>
-                        <cylinderGeometry args={[0.02, 0.02, 0.55, 6]} />
-                        <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.15} />
-                      </mesh>
-                    </group>
-                  ))}
-                </group>
+                <UpperFloorSlidingDoor key={`fl-door-${fl.floor}-${di}`} x={dx} z={dz} floorY={fl.y} />
               ))}
 
               {/* Architectural Elevator Lobby Welcome Desk + Illuminated Floor Directory Plaque (North Skybridge Z = -6.2) */}

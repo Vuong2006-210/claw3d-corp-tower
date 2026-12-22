@@ -642,6 +642,9 @@ export const AIVideoStudio: React.FC = () => {
           aspectRatio,
           style,
           template: activeTemplate,
+          productInfo: selectedProduct
+            ? { name: selectedProduct.name, price: selectedProduct.price, sku: selectedProduct.sku }
+            : null,
           presenterId: selectedPresenter?.id || undefined,
         }),
       });

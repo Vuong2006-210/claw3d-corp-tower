@@ -441,6 +441,11 @@ export const RealWorldCitizens: React.FC<RealWorldCitizensProps> = React.memo(({
   const lightRedRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
   const lightYelRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
   const lightGrnRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+  const baristaArmRef = useRef<THREE.Group>(null);
+  const buskerArmRef = useRef<THREE.Group>(null);
+  const gardenerArmRef = useRef<THREE.Group>(null);
+  const cameraFlashRef = useRef<THREE.MeshBasicMaterial>(null);
+  const lobbyChatRefs = useRef<(THREE.Group | null)[]>([]);
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
@@ -564,6 +569,25 @@ export const RealWorldCitizens: React.FC<RealWorldCitizensProps> = React.memo(({
       if (lightRedRefs.current[idx]) lightRedRefs.current[idx]!.color.set(isRed ? '#ef4444' : '#3f1111');
       if (lightYelRefs.current[idx]) lightYelRefs.current[idx]!.color.set(isYel ? '#facc15' : '#3d3108');
       if (lightGrnRefs.current[idx]) lightGrnRefs.current[idx]!.color.set(isGrn ? '#22c55e' : '#09381a');
+    });
+
+    // 9. Vibrant Street Life Micro-Animations (Barista, Street Guitar Busker, Park Gardener, Photo Flash & Lobby Chat)
+    if (baristaArmRef.current) {
+      baristaArmRef.current.rotation.x = -0.55 + Math.sin(t * 3.8) * 0.25;
+    }
+    if (buskerArmRef.current) {
+      buskerArmRef.current.rotation.x = -0.65 + Math.sin(t * 9.5) * 0.22;
+    }
+    if (gardenerArmRef.current) {
+      gardenerArmRef.current.rotation.x = -0.45 + Math.sin(t * 2.4) * 0.3;
+    }
+    if (cameraFlashRef.current) {
+      const flash = Math.sin(t * 1.4) > 0.96;
+      cameraFlashRef.current.color.set(flash ? '#ffffff' : '#1e293b');
+    }
+    lobbyChatRefs.current.forEach((grp, idx) => {
+      if (!grp) return;
+      grp.rotation.x = Math.sin(t * (2.2 + idx * 0.4) + idx * 1.3) * 0.045;
     });
   });
 
@@ -1098,6 +1122,391 @@ export const RealWorldCitizens: React.FC<RealWorldCitizensProps> = React.memo(({
           ))}
         </group>
       ))}
+
+      {/* ================= 10. SIDEWALK COFFEE KIOSK & OUTDOOR STREET CAFE (SW PLAZA: X=-25.5, Z=33.4) ================= */}
+      <group position={[-25.5, -0.52, 33.4]}>
+        {/* Wooden Deck Platform */}
+        <mesh position={[0, 0.05, 0]} receiveShadow>
+          <boxGeometry args={[9.2, 0.1, 5.2]} />
+          <meshStandardMaterial color="#b48a5a" roughness={0.78} />
+        </mesh>
+        {/* Boutique Take-Away Coffee Kiosk Booth */}
+        <group position={[-2.2, 0.1, -1.1]}>
+          <mesh position={[0, 0.55, 0]}>
+            <boxGeometry args={[3.6, 1.1, 1.8]} />
+            <meshStandardMaterial color="#0f766e" roughness={0.45} />
+          </mesh>
+          <mesh position={[0, 1.12, 0.08]}>
+            <boxGeometry args={[3.8, 0.09, 2.0]} />
+            <meshStandardMaterial color="#fef3c7" roughness={0.35} />
+          </mesh>
+          {/* Back Wall + Warm Menu Lightboard */}
+          <mesh position={[0, 1.55, -0.82]}>
+            <boxGeometry args={[3.6, 2.2, 0.16]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 1.95, -0.71]}>
+            <planeGeometry args={[2.9, 0.62]} />
+            <meshBasicMaterial color="#fde68a" toneMapped={false} />
+          </mesh>
+          {/* Corner Posts + Striped Awning Canopy */}
+          {[[-1.7, 0.8], [1.7, 0.8], [-1.7, -0.8], [1.7, -0.8]].map(([px, pz], pi) => (
+            <mesh key={`caf-p-${pi}`} position={[px, 1.45, pz]}>
+              <boxGeometry args={[0.1, 2.6, 0.1]} />
+              <meshStandardMaterial color="#1e293b" metalness={0.7} />
+            </mesh>
+          ))}
+          {[-1.4, -0.7, 0, 0.7, 1.4].map((sx, si) => (
+            <mesh key={`awn-${si}`} position={[sx, 2.75, 0.25]} rotation={[0.25, 0, 0]}>
+              <boxGeometry args={[0.7, 0.08, 2.6]} />
+              <meshStandardMaterial color={si % 2 === 0 ? '#0d9488' : '#fef3c7'} roughness={0.65} />
+            </mesh>
+          ))}
+          {/* Espresso Machine on Counter */}
+          <mesh position={[-0.9, 1.38, 0.25]}>
+            <boxGeometry args={[0.62, 0.44, 0.45]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+          </mesh>
+          {/* Friendly Barista Behind Counter */}
+          <group position={[0.35, 0, -0.15]}>
+            <mesh position={[0, 1.02, 0]}>
+              <capsuleGeometry args={[0.17, 0.26, 6, 10]} />
+              <meshStandardMaterial color="#451a03" roughness={0.6} />
+            </mesh>
+            <group position={[0, 1.48, 0]}>
+              <CitizenHead skin="#ffdbac" hair="#1e293b" hairStyle="CAP" accent="#14b8a6" />
+            </group>
+            <group ref={baristaArmRef} position={[0.22, 1.18, 0.1]}>
+              <mesh position={[0, -0.18, 0.08]}>
+                <capsuleGeometry args={[0.048, 0.25, 6, 8]} />
+                <meshStandardMaterial color="#f8fafc" />
+              </mesh>
+            </group>
+          </group>
+          {/* Customer Standing Ordering Coffee */}
+          <group position={[0.45, 0, 1.55]} rotation={[0, Math.PI, 0]}>
+            <mesh position={[0, 1.0, 0]}>
+              <capsuleGeometry args={[0.17, 0.25, 6, 10]} />
+              <meshStandardMaterial color="#e11d48" roughness={0.55} />
+            </mesh>
+            <group position={[0, 1.46, 0]}>
+              <CitizenHead skin="#f1c27d" hair="#291c14" hairStyle="PONYTAIL" accent="#fb7185" />
+            </group>
+            <mesh position={[0, 0.38, 0]}>
+              <capsuleGeometry args={[0.13, 0.42, 6, 8]} />
+              <meshStandardMaterial color="#1e293b" />
+            </mesh>
+          </group>
+        </group>
+
+        {/* 2 Cozy Sidewalk Bistro Tables with Parasols & Seated Coffee Drinkers */}
+        {[1.4, 3.4].map((tx, ti) => (
+          <group key={`scafe-tbl-${ti}`} position={[tx, 0.1, ti === 0 ? 0.4 : -0.6]}>
+            <mesh position={[0, 0.72, 0]}>
+              <cylinderGeometry args={[0.68, 0.68, 0.06, 14]} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.35} />
+            </mesh>
+            <mesh position={[0, 1.45, 0]}>
+              <cylinderGeometry args={[0.035, 0.04, 2.8, 8]} />
+              <meshStandardMaterial color="#334155" metalness={0.75} />
+            </mesh>
+            <mesh position={[0, 2.85, 0]}>
+              <coneGeometry args={[1.45, 0.45, 10]} />
+              <meshStandardMaterial color={ti === 0 ? '#f59e0b' : '#0284c7'} roughness={0.7} />
+            </mesh>
+            {/* Coffee Cups on Table */}
+            <mesh position={[-0.22, 0.81, 0.1]}>
+              <cylinderGeometry args={[0.05, 0.04, 0.12, 8]} />
+              <meshStandardMaterial color="#ffffff" />
+            </mesh>
+            <mesh position={[0.24, 0.81, -0.08]}>
+              <cylinderGeometry args={[0.05, 0.04, 0.12, 8]} />
+              <meshStandardMaterial color="#fef08a" />
+            </mesh>
+            <SeatedCitizen
+              position={[-0.95, 0.02, 0]}
+              rotY={Math.PI / 2}
+              shirt={ti === 0 ? '#2563eb' : '#7c3aed'}
+              inner="#ffffff"
+              hairStyle={ti === 0 ? 'SHORT' : 'BUN'}
+              accent="#38bdf8"
+              holdingCup
+            />
+            <SeatedCitizen
+              position={[0.95, 0.02, 0]}
+              rotY={-Math.PI / 2}
+              shirt={ti === 0 ? '#16a34a' : '#db2777'}
+              inner="#fefce8"
+              hairStyle={ti === 0 ? 'BOB' : 'CAP'}
+              accent="#fbbf24"
+              holdingCup
+            />
+          </group>
+        ))}
+      </group>
+
+      {/* ================= 11. FLOWER MARKET STALL & STREET GUITAR BUSKER (SE PLAZA: X=27.5, Z=33.0) ================= */}
+      <group position={[27.5, -0.52, 33.0]}>
+        {/* Vibrant 3-Tier Street Flower Stall */}
+        <group position={[1.8, 0, -0.8]}>
+          <mesh position={[0, 0.45, 0]}>
+            <boxGeometry args={[3.4, 0.9, 1.5]} />
+            <meshStandardMaterial color="#92400e" roughness={0.75} />
+          </mesh>
+          {/* Colorful Flower Bouquets Display */}
+          {[
+            { x: -1.1, y: 1.02, z: 0.2, c: '#ef4444' },
+            { x: -0.4, y: 1.02, z: 0.2, c: '#facc15' },
+            { x: 0.35, y: 1.02, z: 0.2, c: '#ec4899' },
+            { x: 1.05, y: 1.02, z: 0.2, c: '#a855f7' },
+            { x: -0.8, y: 1.24, z: -0.35, c: '#fb923c' },
+            { x: 0, y: 1.24, z: -0.35, c: '#f43f5e' },
+            { x: 0.8, y: 1.24, z: -0.35, c: '#fde047' },
+          ].map((fl, fi) => (
+            <group key={`flw-${fi}`} position={[fl.x, fl.y, fl.z]}>
+              <mesh position={[0, -0.06, 0]}>
+                <cylinderGeometry args={[0.16, 0.12, 0.22, 8]} />
+                <meshStandardMaterial color="#22c55e" roughness={0.8} />
+              </mesh>
+              <mesh position={[0, 0.14, 0]}>
+                <dodecahedronGeometry args={[0.24, 0]} />
+                <meshStandardMaterial color={fl.c} roughness={0.65} />
+              </mesh>
+            </group>
+          ))}
+          {/* Striped Pastel Canopy */}
+          {[[-1.6, -0.65], [1.6, -0.65], [-1.6, 0.65], [1.6, 0.65]].map(([px, pz], pi) => (
+            <mesh key={`flp-${pi}`} position={[px, 1.35, pz]}>
+              <cylinderGeometry args={[0.04, 0.04, 2.7, 6]} />
+              <meshStandardMaterial color="#e2e8f0" metalness={0.6} />
+            </mesh>
+          ))}
+          {[-1.2, -0.4, 0.4, 1.2].map((ax, ai) => (
+            <mesh key={`flawn-${ai}`} position={[ax, 2.68, 0.1]} rotation={[0.18, 0, 0]}>
+              <boxGeometry args={[0.8, 0.06, 2.0]} />
+              <meshStandardMaterial color={ai % 2 === 0 ? '#f43f5e' : '#ffffff'} roughness={0.7} />
+            </mesh>
+          ))}
+          {/* Florist & Shopper */}
+          <SeatedCitizen position={[0, 0.15, -1.1]} rotY={0} shirt="#ec4899" inner="#ffffff" hairStyle="BUN" accent="#fda4af" />
+          <group position={[-0.6, 0, 1.45]} rotation={[0, Math.PI, 0]}>
+            <mesh position={[0, 1.0, 0]}>
+              <capsuleGeometry args={[0.165, 0.25, 6, 10]} />
+              <meshStandardMaterial color="#0ea5e9" />
+            </mesh>
+            <group position={[0, 1.45, 0]}>
+              <CitizenHead skin="#ffdbac" hair="#1e293b" hairStyle="BOB" accent="#38bdf8" />
+            </group>
+            <mesh position={[0, 0.38, 0]}>
+              <capsuleGeometry args={[0.13, 0.42, 6, 8]} />
+              <meshStandardMaterial color="#334155" />
+            </mesh>
+          </group>
+        </group>
+
+        {/* Street Acoustic Guitar Busker + Open Guitar Case */}
+        <group position={[-2.8, 0, 0.8]}>
+          <SeatedCitizen position={[0, 0.05, 0]} rotY={0.4} shirt="#d97706" inner="#fef3c7" hairStyle="CAP" accent="#fbbf24" />
+          {/* Acoustic Guitar Body & Neck */}
+          <group position={[0.12, 0.86, 0.28]} rotation={[0.1, 0.4, -0.35]}>
+            <mesh>
+              <boxGeometry args={[0.48, 0.34, 0.12]} />
+              <meshStandardMaterial color="#b45309" roughness={0.45} />
+            </mesh>
+            <mesh position={[0.45, 0.05, 0]}>
+              <boxGeometry args={[0.52, 0.08, 0.06]} />
+              <meshStandardMaterial color="#451a03" roughness={0.5} />
+            </mesh>
+            <group ref={buskerArmRef} position={[-0.08, 0.05, 0.09]}>
+              <mesh>
+                <capsuleGeometry args={[0.042, 0.2, 6, 8]} />
+                <meshStandardMaterial color="#f1c27d" />
+              </mesh>
+            </group>
+          </group>
+          {/* Open Guitar Case on Ground */}
+          <mesh position={[0.45, 0.08, 1.1]} rotation={[0, 0.3, 0]}>
+            <boxGeometry args={[0.85, 0.12, 0.42]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.6} />
+          </mesh>
+          <mesh position={[0.45, 0.15, 1.1]} rotation={[0, 0.3, 0]}>
+            <boxGeometry args={[0.75, 0.03, 0.34]} />
+            <meshStandardMaterial color="#991b1b" roughness={0.8} />
+          </mesh>
+        </group>
+      </group>
+
+      {/* ================= 12. FRONT LOBBY OFFICE SOCIAL GROUP & URBAN GARDENER ================= */}
+      {/* 3 Colleagues Chatting Outside Main Glass Lobby Entrance (X=10.6, Z=24.4) */}
+      <group position={[10.6, -0.52, 24.4]}>
+        {[
+          { x: -0.75, z: 0, rotY: 0.7, shirt: '#1d4ed8', hs: 'SHORT' as HairStyle },
+          { x: 0.75, z: 0.1, rotY: -0.8, shirt: '#0f766e', hs: 'BUN' as HairStyle },
+          { x: 0, z: -0.85, rotY: 0.05, shirt: '#9333ea', hs: 'BOB' as HairStyle },
+        ].map((p, pi) => (
+          <group
+            key={`lchat-${pi}`}
+            ref={(el) => {
+              lobbyChatRefs.current[pi] = el;
+            }}
+            position={[p.x, 0, p.z]}
+            rotation={[0, p.rotY, 0]}
+          >
+            <mesh position={[0, 1.0, 0]}>
+              <capsuleGeometry args={[0.165, 0.25, 6, 10]} />
+              <meshStandardMaterial color={p.shirt} roughness={0.5} />
+            </mesh>
+            <group position={[0, 1.46, 0]}>
+              <CitizenHead skin="#ffdbac" hair="#1e293b" hairStyle={p.hs} accent="#38bdf8" />
+            </group>
+            <mesh position={[0, 0.38, 0]}>
+              <capsuleGeometry args={[0.13, 0.42, 6, 8]} />
+              <meshStandardMaterial color="#1e293b" />
+            </mesh>
+            {/* Coffee Cup in Hand */}
+            <mesh position={[0.2, 0.96, 0.18]}>
+              <cylinderGeometry args={[0.042, 0.035, 0.11, 8]} />
+              <meshStandardMaterial color="#f8fafc" />
+            </mesh>
+          </group>
+        ))}
+      </group>
+
+      {/* Urban Park Gardener Watering Front Entrance Planters (X=-10.8, Z=24.8) */}
+      <group position={[-10.8, -0.52, 24.8]} rotation={[0, 0.9, 0]}>
+        <mesh position={[0, 1.0, 0]}>
+          <capsuleGeometry args={[0.17, 0.26, 6, 10]} />
+          <meshStandardMaterial color="#15803d" roughness={0.6} />
+        </mesh>
+        {/* High-Visibility Safety Vest Stripe */}
+        <mesh position={[0, 1.0, 0.165]}>
+          <boxGeometry args={[0.28, 0.05, 0.02]} />
+          <meshBasicMaterial color="#fde047" toneMapped={false} />
+        </mesh>
+        <group position={[0, 1.46, 0]}>
+          <CitizenHead skin="#e0ac69" hair="#111827" hairStyle="CAP" accent="#22c55e" />
+        </group>
+        <mesh position={[0, 0.38, 0]}>
+          <capsuleGeometry args={[0.135, 0.42, 6, 8]} />
+          <meshStandardMaterial color="#1e293b" />
+        </mesh>
+        <group ref={gardenerArmRef} position={[0.22, 1.12, 0.08]}>
+          <mesh position={[0, -0.18, 0.16]}>
+            <cylinderGeometry args={[0.12, 0.14, 0.24, 10]} />
+            <meshStandardMaterial color="#0284c7" roughness={0.4} />
+          </mesh>
+          <mesh position={[0, -0.12, 0.36]} rotation={[Math.PI / 3, 0, 0]}>
+            <cylinderGeometry args={[0.02, 0.03, 0.28, 6]} />
+            <meshStandardMaterial color="#38bdf8" />
+          </mesh>
+        </group>
+      </group>
+
+      {/* ================= 13. COUPLE TAKING CHECK-IN PHOTOS BY FOUNTAIN (X=-6.8, Z=31.4) ================= */}
+      <group position={[-6.8, -0.52, 31.4]}>
+        {/* Photographer with Flashing Phone Camera */}
+        <group position={[-1.4, 0, 0.6]} rotation={[0, 1.15, 0]}>
+          <mesh position={[0, 1.0, 0]}>
+            <capsuleGeometry args={[0.165, 0.26, 6, 10]} />
+            <meshStandardMaterial color="#334155" />
+          </mesh>
+          <group position={[0, 1.46, 0]}>
+            <CitizenHead skin="#f1c27d" hair="#1e293b" hairStyle="SHORT" accent="#38bdf8" />
+          </group>
+          <mesh position={[0, 0.38, 0]}>
+            <capsuleGeometry args={[0.13, 0.42, 6, 8]} />
+            <meshStandardMaterial color="#0f172a" />
+          </mesh>
+          <mesh position={[0.05, 1.24, 0.34]}>
+            <boxGeometry args={[0.12, 0.18, 0.03]} />
+            <meshStandardMaterial color="#0f172a" />
+          </mesh>
+          <mesh position={[0.05, 1.28, 0.37]}>
+            <sphereGeometry args={[0.04, 6, 6]} />
+            <meshBasicMaterial ref={cameraFlashRef} color="#1e293b" toneMapped={false} />
+          </mesh>
+        </group>
+        {/* Posing Partner in Coral Dress */}
+        <group position={[0.8, 0, -0.2]} rotation={[0, -1.9, 0]}>
+          <mesh position={[0, 0.88, 0]}>
+            <coneGeometry args={[0.26, 0.72, 12]} />
+            <meshStandardMaterial color="#fb7185" roughness={0.55} />
+          </mesh>
+          <group position={[0, 1.44, 0]}>
+            <CitizenHead skin="#ffdbac" hair="#291c14" hairStyle="PONYTAIL" accent="#f43f5e" />
+          </group>
+          <mesh position={[0, 0.34, 0]}>
+            <capsuleGeometry args={[0.09, 0.38, 6, 8]} />
+            <meshStandardMaterial color="#ffdbac" />
+          </mesh>
+        </group>
+      </group>
+
+      {/* ================= 14. MORNING FOOD & ICE-CREAM TRUCK (EAST PARK LANE: X=41.5, Z=16.5) ================= */}
+      <group position={[41.5, -0.52, 16.5]} rotation={[0, -Math.PI / 2, 0]}>
+        {/* Sunny Yellow-White Food Truck Body */}
+        <mesh position={[0, 1.25, 0]} castShadow>
+          <boxGeometry args={[4.4, 2.1, 2.0]} />
+          <meshStandardMaterial color="#facc15" roughness={0.35} metalness={0.2} />
+        </mesh>
+        <mesh position={[0, 1.85, 0]}>
+          <boxGeometry args={[4.44, 0.9, 2.04]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.35} />
+        </mesh>
+        {/* Front Cab Windshield */}
+        <mesh position={[2.22, 1.55, 0]}>
+          <boxGeometry args={[0.06, 0.8, 1.72]} />
+          <meshStandardMaterial color="#0ea5e9" roughness={0.15} metalness={0.6} />
+        </mesh>
+        {/* Serving Window Opening + Flip-Up Awning Hatch */}
+        <mesh position={[-0.35, 1.48, 1.02]}>
+          <boxGeometry args={[2.3, 0.92, 0.08]} />
+          <meshStandardMaterial color="#0f172a" roughness={0.5} />
+        </mesh>
+        <mesh position={[-0.35, 2.08, 1.45]} rotation={[-0.45, 0, 0]}>
+          <boxGeometry args={[2.4, 0.08, 1.05]} />
+          <meshStandardMaterial color="#f97316" roughness={0.5} />
+        </mesh>
+        {/* Warm Serving Counter Light Strip */}
+        <mesh position={[-0.35, 1.94, 1.08]}>
+          <boxGeometry args={[2.2, 0.06, 0.05]} />
+          <meshBasicMaterial color="#fef08a" toneMapped={false} />
+        </mesh>
+        {/* 4 Wheels */}
+        {[[-1.4, 0.95], [1.4, 0.95], [-1.4, -0.95], [1.4, -0.95]].map(([wx, wz], wi) => (
+          <mesh key={`ft-w-${wi}`} position={[wx, 0.36, wz]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.36, 0.36, 0.24, 12]} />
+            <meshStandardMaterial color="#18181b" roughness={0.8} />
+          </mesh>
+        ))}
+        {/* 2 Customers Buying Breakfast at the Food Truck */}
+        <group position={[-0.8, 0, 1.85]} rotation={[0, Math.PI, 0]}>
+          <mesh position={[0, 1.0, 0]}>
+            <capsuleGeometry args={[0.165, 0.25, 6, 10]} />
+            <meshStandardMaterial color="#0284c7" />
+          </mesh>
+          <group position={[0, 1.45, 0]}>
+            <CitizenHead skin="#ffdbac" hair="#1e293b" hairStyle="CAP" accent="#38bdf8" />
+          </group>
+          <mesh position={[0, 0.38, 0]}>
+            <capsuleGeometry args={[0.13, 0.42, 6, 8]} />
+            <meshStandardMaterial color="#1e293b" />
+          </mesh>
+        </group>
+        <group position={[0.25, 0, 2.05]} rotation={[0, Math.PI - 0.2, 0]}>
+          <mesh position={[0, 1.0, 0]}>
+            <capsuleGeometry args={[0.165, 0.25, 6, 10]} />
+            <meshStandardMaterial color="#10b981" />
+          </mesh>
+          <group position={[0, 1.45, 0]}>
+            <CitizenHead skin="#f1c27d" hair="#291c14" hairStyle="BUN" accent="#34d399" />
+          </group>
+          <mesh position={[0, 0.38, 0]}>
+            <capsuleGeometry args={[0.13, 0.42, 6, 8]} />
+            <meshStandardMaterial color="#334155" />
+          </mesh>
+        </group>
+      </group>
     </group>
   );
 });

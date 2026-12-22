@@ -25,6 +25,7 @@ import { useOfficeStore } from '../store/officeStore';
 import { exportPayrollCSV } from '../utils/exportReports';
 import { audioManager } from '../engine/AudioManager';
 import { QuickTaskAssigner } from './QuickTaskAssigner';
+import { AttendanceTimesheetPanel } from './AttendanceTimesheetPanel';
 
 const RECRUIT_PRESETS = [
   { label: 'Kế toán công nợ', room: 'Phòng Kiểm soát Công nợ', agent: '@DebtCollector', color: '#8b5cf6' },
@@ -69,6 +70,7 @@ export const HRCommandTab: React.FC<HRCommandTabProps> = ({ botReport, onBotSumm
   const setCameraFollow = useOfficeStore((s) => s.setCameraFollow);
   const closeBusinessOS = useOfficeStore((s) => s.closeBusinessOS);
 
+  const [hrSection, setHrSection] = useState<'ATTENDANCE' | 'STAFF'>('ATTENDANCE');
   const [search, setSearch] = useState('');
   const [floorFilter, setFloorFilter] = useState<'ALL' | 1 | 2 | 3 | 4 | 'TIRED'>('ALL');
   const [viewMode, setViewMode] = useState<'GRID' | 'TABLE'>('GRID');
@@ -260,7 +262,42 @@ export const HRCommandTab: React.FC<HRCommandTabProps> = ({ botReport, onBotSumm
         </div>
       </div>
 
+      {/* 1.5 HR Sub-Navigation Switcher: Real 31-Day FaceID Timesheet vs Staff & Payroll Cards */}
+      <div className="flex flex-wrap items-center justify-between gap-2 p-1.5 rounded-2xl bg-slate-950/70 border border-white/10">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setHrSection('ATTENDANCE')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${
+              hrSection === 'ATTENDANCE'
+                ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-lg'
+                : 'text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            📅 Bảng Chấm Công Thực Tế (FaceID · 31 Ngày)
+          </button>
+          <button
+            type="button"
+            onClick={() => setHrSection('STAFF')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${
+              hrSection === 'STAFF'
+                ? 'bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white shadow-lg'
+                : 'text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            👥 Hồ Sơ 60 Nhân Sự, Bảng Lương & Giao Việc
+          </button>
+        </div>
+        <span className="text-[10.5px] text-slate-400 pr-2 hidden sm:inline">
+          Chấm công thực tế tự động đồng bộ Công / OT sang Bảng lương tháng
+        </span>
+      </div>
+
+      {/* REAL 31-DAY FACEID ATTENDANCE TIMESHEET */}
+      {hrSection === 'ATTENDANCE' && <AttendanceTimesheetPanel onJumpTo3D={handleJumpToAgent3D} />}
+
       {/* 2. Balanced 2-Column Main Workspace (Zero Dead Black Space!) */}
+      {hrSection === 'STAFF' && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left (8 cols): Full-Height Searchable Staff & Payroll Directory */}
         <div className="lg:col-span-8 bg-slate-950/70 border border-violet-500/30 rounded-2xl p-4 space-y-3 flex flex-col">
@@ -805,6 +842,7 @@ export const HRCommandTab: React.FC<HRCommandTabProps> = ({ botReport, onBotSumm
           </div>
         </div>
       </div>
+      )}
 
       {/* Inline Staff Rename & Profile Editor Modal */}
       {editingStaff && (

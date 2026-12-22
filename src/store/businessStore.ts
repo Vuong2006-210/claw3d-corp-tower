@@ -410,6 +410,7 @@ interface BusinessState {
   // HR & HQ Expansion
   adjustStaffWorkDays: (role: AgentRole, delta: number) => void;
   adjustStaffOtDays: (role: AgentRole, delta: number) => void;
+  setStaffAttendanceTotals: (role: AgentRole, workDays: number, otDays: number) => void;
   adjustStaffBonus: (role: AgentRole, bonus: number) => void;
   rewardStaffHot: (role: AgentRole, amount: number) => void;
   updateStaffProfile: (
@@ -1469,6 +1470,19 @@ export const useBusinessStore = create<BusinessState>()(
         set((s) => ({
           staff: s.staff.map((st) =>
             st.role === role ? { ...st, otDays: Math.min(15, Math.max(0, (st.otDays || 0) + delta)) } : st
+          ),
+        })),
+
+      setStaffAttendanceTotals: (role, workDays, otDays) =>
+        set((s) => ({
+          staff: s.staff.map((st) =>
+            st.role === role
+              ? {
+                  ...st,
+                  workDays: Math.min(26, Math.max(0, Math.round(workDays * 10) / 10)),
+                  otDays: Math.min(15, Math.max(0, Math.round(otDays * 10) / 10)),
+                }
+              : st
           ),
         })),
 

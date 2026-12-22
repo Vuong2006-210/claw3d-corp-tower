@@ -90,7 +90,7 @@ export const OnboardingWizardModal: React.FC = () => {
   const [presetId, setPresetId] = useState('ai_saas');
   const [companyName, setCompanyName] = useState(companyProfile.name || 'CLAW3D CORP TOWER');
   const [bankId, setBankId] = useState('MB');
-  const [accountNo, setAccountNo] = useState('0912345678');
+  const [accountNo, setAccountNo] = useState('0798431026');
   const [replaceCatalog, setReplaceCatalog] = useState(false);
   const [applying, setApplying] = useState(false);
   const [done, setDone] = useState(false);

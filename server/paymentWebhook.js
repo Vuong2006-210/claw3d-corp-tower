@@ -6,7 +6,7 @@
 
 export function buildVietQrUrl({ bankId, accountNo, accountName, amount, memo }) {
   const bank = encodeURIComponent(String(bankId || 'MB').trim().toUpperCase());
-  const acc = encodeURIComponent(String(accountNo || '0912345678').trim());
+  const acc = encodeURIComponent(String(accountNo || '0798431026').trim());
   const amt = Math.max(0, Math.round(Number(amount) || 0));
   const addInfo = encodeURIComponent(String(memo || 'CLAW3D').trim());
   const accName = encodeURIComponent(String(accountName || 'CLAW3D CORP HQ').trim());

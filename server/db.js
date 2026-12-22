@@ -43,7 +43,7 @@ const DEFAULT_DB = {
   },
   bankConfig: {
     bankId: (process.env.VIETQR_BANK_ID || 'MB').trim().toUpperCase(),
-    accountNo: (process.env.VIETQR_ACCOUNT_NO || '0912345678').trim(),
+    accountNo: (process.env.VIETQR_ACCOUNT_NO || '0798431026').trim(),
     accountName: (process.env.VIETQR_ACCOUNT_NAME || 'CLAW3D CORP HQ').trim().toUpperCase(),
     webhookSecret: (process.env.SEPAY_WEBHOOK_SECRET || 'claw3d-sepay-secret').trim(),
     provider: 'SEPAY',

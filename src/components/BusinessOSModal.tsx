@@ -1149,16 +1149,19 @@ export const BusinessOSModal: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* VietQR Automatic Bank Transfer Panel */}
+                  {/* VietQR Automatic Bank Transfer Panel (Real MB Bank 0798431026 VietQR) */}
                   {payMethod === 'Chuyển khoản' && cartTotal > 0 && (
                     <div className="p-2.5 rounded-xl bg-emerald-950/45 border border-emerald-500/40 flex items-center gap-3">
                       <img
-                        src={generateVietQrSvgUrl(cartTotal, `CLAW3D ${qrMemoCode}`)}
-                        alt="VietQR Payment"
-                        className="w-24 h-24 rounded-xl bg-white p-1 shrink-0 shadow-lg"
+                        src={`https://img.vietqr.io/image/MB-0798431026-compact2.png?amount=${Math.round(cartTotal)}&addInfo=${encodeURIComponent(`CLAW3D ${qrMemoCode}`)}&accountName=${encodeURIComponent(companyProfile.name || 'CLAW3D CORP HQ')}`}
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = generateVietQrSvgUrl(cartTotal, `CLAW3D ${qrMemoCode}`);
+                        }}
+                        alt="VietQR MB Bank 0798431026"
+                        className="w-24 h-24 rounded-xl bg-white p-1 shrink-0 shadow-lg object-contain"
                       />
                       <div className="flex-1 text-[11px] space-y-1 min-w-0">
-                        <div className="font-extrabold text-emerald-300">🏦 VietQR Chuyển Khoản Tự Động</div>
+                        <div className="font-extrabold text-emerald-300">🏦 VietQR MB Bank · 0798431026</div>
                         <div className="text-slate-200">
                           Số tiền: <b className="text-amber-300">{fmtVND(cartTotal)}</b>
                         </div>

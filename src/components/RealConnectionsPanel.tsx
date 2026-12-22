@@ -65,7 +65,7 @@ export const RealConnectionsPanel: React.FC = () => {
   const [videoProviders, setVideoProviders] = useState<VideoProviderItem[]>([]);
 
   const [bankId, setBankId] = useState('MB');
-  const [accountNo, setAccountNo] = useState('');
+  const [accountNo, setAccountNo] = useState('0798431026');
   const [accountName, setAccountName] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [icsUrl, setIcsUrl] = useState('');
@@ -122,7 +122,7 @@ export const RealConnectionsPanel: React.FC = () => {
       if (dbR?.ok) {
         setDbStatus(dbR);
         setBankId(dbR.bankConfig?.bankId || 'MB');
-        setAccountNo(dbR.bankConfig?.accountNo || '');
+        setAccountNo(dbR.bankConfig?.accountNo || '0798431026');
         setAccountName(dbR.bankConfig?.accountName || '');
         setWebhookSecret(dbR.bankConfig?.webhookSecret || '');
       }

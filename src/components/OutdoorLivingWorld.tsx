@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LightingMode } from '../shared/officeData';
+import { useOfficeStore } from '../store/officeStore';
 import { OfficeTextures } from '../utils/textures';
 import { RealWorldCitizens } from './RealWorldCitizens';
 
@@ -45,6 +46,7 @@ const ROAD_CARS: {
  * 7. Flock of 10 Animated Flying Birds + Park Clock Tower & Glowing City Billboards
  */
 export const OutdoorLivingWorld: React.FC<OutdoorLivingWorldProps> = React.memo(({ lightingMode, textures }) => {
+  const graphicsQuality = useOfficeStore((s) => s.graphicsQuality);
   const isNight = lightingMode === 'NIGHT';
   const isNightOrSunset = lightingMode !== 'DAY';
 
@@ -651,8 +653,8 @@ export const OutdoorLivingWorld: React.FC<OutdoorLivingWorldProps> = React.memo(
         </mesh>
       </group>
 
-      {/* Real-World Living Neighborhood: Citizens, Joggers, Dog Walker, Cyclists, Delivery Scooters, Café, Sports, Yoga, Traffic Lights & Crosswalks */}
-      <RealWorldCitizens lightingMode={lightingMode} />
+      {/* Real-World Living Neighborhood: Rendered in BALANCED & ULTRA (skipped in ECO to keep 60 FPS on laptop GPUs) */}
+      {graphicsQuality !== 'ECO' && <RealWorldCitizens lightingMode={lightingMode} />}
     </group>
   );
 });

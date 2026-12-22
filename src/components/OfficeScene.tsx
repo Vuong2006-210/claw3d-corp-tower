@@ -245,6 +245,7 @@ const CameraRig: React.FC = () => {
 const FpsTracker: React.FC = () => {
   const framesRef = useRef(0);
   const lastTimeRef = useRef(performance.now());
+  const lowStreakRef = useRef(0);
 
   useFrame(() => {
     framesRef.current += 1;
@@ -257,7 +258,23 @@ const FpsTracker: React.FC = () => {
       const el = document.getElementById('claw3d-fps-badge');
       if (el) {
         el.textContent = `${fps} FPS`;
-        el.style.color = fps >= 50 ? '#34d399' : fps >= 30 ? '#fbbf24' : '#fb7185';
+        el.style.color = fps >= 48 ? '#34d399' : fps >= 28 ? '#fbbf24' : '#fb7185';
+      }
+
+      // Adaptive Auto-FPS Guard: automatically step down graphics quality if FPS stays < 22 for 4s
+      if (typeof document !== 'undefined' && !document.hidden) {
+        const st = useOfficeStore.getState();
+        const modalActive = st.showBusinessOS || st.showDailyReport || st.showKanban || st.showApprovals;
+        if (!modalActive && fps > 0 && fps < 22 && st.graphicsQuality !== 'ECO') {
+          lowStreakRef.current += 1;
+          if (lowStreakRef.current >= 4) {
+            lowStreakRef.current = 0;
+            useOfficeStore.setState({ graphicsQuality: 'ECO' });
+            st.addNotification('info', '⚡ Tự động chuyển sang chế độ Siêu Mượt (ECO) để chống giật lag & đơ màn!');
+          }
+        } else {
+          lowStreakRef.current = 0;
+        }
       }
     }
   });
@@ -302,9 +319,19 @@ export const OfficeScene: React.FC = () => {
     audioManager.syncEnvironmentSoundscape(lightingMode, weatherMode);
   }, [lightingMode, weatherMode, lofiEnabled]);
   const graphicsQuality = useOfficeStore((s) => s.graphicsQuality);
-  const modalOpen = useOfficeStore((s) => s.showBusinessOS || s.showDailyReport || s.showKanban);
+  const activeFloor = useOfficeStore((s) => s.activeFloor);
+  const modalOpen = useOfficeStore(
+    (s) => s.showBusinessOS || s.showDailyReport || s.showKanban || s.showApprovals
+  );
   const selectAgent = useOfficeStore((s) => s.selectAgent);
   const dismissedRoles = useBusinessStore((s) => s.dismissedRoles);
+  const [contextLost, setContextLost] = React.useState(false);
+
+  // Sync lightweight CSS compositor class on <html> when in ECO (Siêu Mượt) mode
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle('claw-perf-eco', graphicsQuality === 'ECO');
+  }, [graphicsQuality]);
 
   const basePreset = LIGHTING_PRESETS[lightingMode];
   const preset =
@@ -320,27 +347,50 @@ export const OfficeScene: React.FC = () => {
           sunInt: 0.85,
         }
       : basePreset;
+  // Strict Floor Culling: when inspecting a single floor (T1-T4), ONLY mount agents on that floor (4x fewer draw calls!)
   const activeAgents = useMemo(
-    () => AGENTS.filter((a) => !dismissedRoles.includes(a.id)),
-    [dismissedRoles]
+    () =>
+      AGENTS.filter((a) => {
+        if (dismissedRoles.includes(a.id)) return false;
+        if (activeFloor > 0 && (a.floor ?? 1) !== activeFloor) return false;
+        return true;
+      }),
+    [dismissedRoles, activeFloor]
   );
 
-  // Laptop-GPU-friendly DPR: locked 1x in ECO & BALANCED (zero lag on MX250 / integrated GPUs), 1.5x in ULTRA
+  // Adaptive GPU-friendly DPR: 0.85x in ECO (ultra smooth on laptops), 1x in BALANCED, up to 1.5x in ULTRA
   const effectiveDpr: number | [number, number] = modalOpen
-    ? 1
+    ? 0.75
     : graphicsQuality === 'ULTRA'
     ? [1, 1.5]
-    : 1;
+    : graphicsQuality === 'BALANCED'
+    ? 1
+    : 0.85;
 
   return (
-    <div className="w-full h-full">
+    <div className="w-full h-full relative">
+      {contextLost && (
+        <div className="absolute inset-0 z-50 bg-[#0B1120]/95 flex flex-col items-center justify-center gap-3 text-center p-6">
+          <div className="text-sm font-black text-cyan-300">⚡ Đang tự động khôi phục đồ họa 3D...</div>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs"
+          >
+            🔄 Tải lại ngay
+          </button>
+        </div>
+      )}
       <Canvas
+        frameloop={modalOpen ? 'demand' : 'always'}
         shadows={graphicsQuality !== 'ECO'}
         dpr={effectiveDpr}
         gl={{
           alpha: false,
           powerPreference: 'high-performance',
           antialias: true,
+          preserveDrawingBuffer: false,
+          failIfMajorPerformanceCaveat: false,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: lightingMode === 'NIGHT' ? 1.15 : 1.06,
         }}
@@ -352,13 +402,16 @@ export const OfficeScene: React.FC = () => {
             'webglcontextlost',
             (ev) => {
               ev.preventDefault();
-              useOfficeStore.getState().addNotification('info', '⚡ Đang tự động khôi phục đồ họa 3D...');
+              setContextLost(true);
+              useOfficeStore.setState({ graphicsQuality: 'ECO' });
+              useOfficeStore.getState().addNotification('info', '⚡ Đang tự động khôi phục đồ họa 3D ở chế độ Siêu Mượt...');
             },
             false
           );
           canvasEl.addEventListener(
             'webglcontextrestored',
             () => {
+              setContextLost(false);
               useOfficeStore.getState().addNotification('success', '✅ Đã khôi phục mượt mà khung hình 3D!');
             },
             false
@@ -371,7 +424,7 @@ export const OfficeScene: React.FC = () => {
         <fog attach="fog" args={[preset.fog, 140, 330]} />
         <SkyGradientDome lightingMode={lightingMode} weatherMode={weatherMode} />
 
-        {lightingMode === 'NIGHT' && <Stars radius={100} depth={45} count={graphicsQuality === 'ECO' ? 800 : 1600} factor={3.2} fade />}
+        {lightingMode === 'NIGHT' && <Stars radius={100} depth={45} count={graphicsQuality === 'ECO' ? 500 : 1400} factor={3.2} fade />}
 
         <ambientLight intensity={preset.ambient} />
         <hemisphereLight args={[preset.hemiSky, preset.hemiGround, preset.hemiInt]} />
@@ -380,7 +433,7 @@ export const OfficeScene: React.FC = () => {
           color={preset.sunColor}
           intensity={preset.sunInt}
           castShadow={graphicsQuality !== 'ECO'}
-          shadow-mapSize={[1024, 1024]}
+          shadow-mapSize={graphicsQuality === 'ULTRA' ? [1024, 1024] : [512, 512]}
           shadow-bias={-0.001}
           shadow-normalBias={0.05}
           shadow-camera-left={-44}

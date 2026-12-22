@@ -116,6 +116,10 @@ export class AutonomousEngine {
 
     this.salesBoostTimerId = window.setTimeout(() => {
       try {
+        if (typeof document !== 'undefined' && document.hidden) {
+          this.scheduleSalesBoostTick();
+          return;
+        }
         const office = useOfficeStore.getState();
         const biz = useBusinessStore.getState();
         if (office.autoPilotEnabled && biz.moduleAutoWork.SALES && !office.crisisActive) {
@@ -354,7 +358,9 @@ export class AutonomousEngine {
     const delay = Math.max(1200, Math.round(5200 / speed));
     this.timerId = window.setTimeout(() => {
       try {
-        this.tick();
+        if (typeof document === 'undefined' || !document.hidden) {
+          this.tick();
+        }
       } catch {
         // Keep loop resilient
       }

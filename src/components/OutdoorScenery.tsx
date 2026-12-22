@@ -195,6 +195,8 @@ interface OutdoorSceneryProps {
 
 export const OutdoorScenery: React.FC<OutdoorSceneryProps> = React.memo(({ textures, lightingMode }) => {
   const weatherMode = useOfficeStore((s) => s.weatherMode);
+  const graphicsQuality = useOfficeStore((s) => s.graphicsQuality);
+  const activeFloor = useOfficeStore((s) => s.activeFloor);
   const isNight = lightingMode === 'NIGHT' || weatherMode === 'NEON_NIGHT';
   const isNightOrSunset = lightingMode !== 'DAY' || weatherMode === 'NEON_NIGHT';
   const isRain = weatherMode === 'RAIN';
@@ -977,14 +979,14 @@ export const OutdoorScenery: React.FC<OutdoorSceneryProps> = React.memo(({ textu
         </group>
       ))}
 
-      {/* High-Tech Outdoor Extensions: Drone Port, Solar Farm, Micro-Wind Turbines, EV Fleet & Smart Park */}
-      <OutdoorHighTech lightingMode={lightingMode} />
-
-      {/* Living Outdoor World: Plaza Fountain, Skytrain, Helicopter, Hot Air Balloon, Eco Lake, Cars, Birds & Pedestrians */}
-      <OutdoorLivingWorld lightingMode={lightingMode} textures={textures} />
-
-      {/* L1-L4 Landscape Upgrades: 3D Clouds, Mountain Horizon, Koi/Lotus/Palms/Petals, Skybridge, Fairy Lights & Night FX */}
-      <LandscapeUpgrades lightingMode={lightingMode} weatherMode={weatherMode} textures={textures} />
+      {/* High-Tech Outdoor Extensions + Living World + Landscape: Culled when zoomed into interior floors in ECO mode */}
+      {!(graphicsQuality === 'ECO' && activeFloor > 0) && (
+        <>
+          <OutdoorHighTech lightingMode={lightingMode} />
+          <OutdoorLivingWorld lightingMode={lightingMode} textures={textures} />
+          <LandscapeUpgrades lightingMode={lightingMode} weatherMode={weatherMode} textures={textures} />
+        </>
+      )}
     </group>
   );
 });

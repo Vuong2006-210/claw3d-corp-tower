@@ -416,6 +416,20 @@ export const OfficeHUD: React.FC = () => {
             <span id="claw3d-fps-badge" className="hidden xl:inline text-[10px] font-bold text-emerald-400 tabular-nums">
               60 FPS
             </span>
+            <button
+              type="button"
+              onClick={cycleGraphicsQuality}
+              className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-sans font-extrabold border transition ${
+                graphicsQuality === 'ECO'
+                  ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+                  : graphicsQuality === 'BALANCED'
+                  ? 'bg-cyan-500/20 border-cyan-400/40 text-cyan-200'
+                  : 'bg-fuchsia-500/20 border-fuchsia-400/40 text-fuchsia-200'
+              }`}
+              title="Bấm để chuyển nhanh chế độ đồ họa: Siêu Mượt (ECO) → Cân Bằng → Siêu Đẹp (ULTRA)"
+            >
+              {graphicsQuality === 'ECO' ? '⚡ Mượt' : graphicsQuality === 'BALANCED' ? '⚖️ Cân' : '✨ Đẹp'}
+            </button>
             {connected ? (
               <Wifi className="w-3 h-3 text-emerald-400" />
             ) : (
